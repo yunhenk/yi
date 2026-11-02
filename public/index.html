@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2eee4">
+  <meta name="description" content="可选择六爻纳甲、梅花易数、小六壬或多法同参的本地排盘程序。">
+  <title>玄枢 · 六爻梅花小六壬</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="玄枢六爻梅花小六壬首页">
+      <span class="brand-seal" aria-hidden="true">易</span>
+      <span class="brand-copy"><strong>玄枢</strong><small>六爻 · 梅花 · 小六壬</small></span>
+    </a>
+    <div class="server-pill" id="server-pill" data-state="checking">
+      <span class="server-dot" aria-hidden="true"></span>
+      <span id="server-status">正在检查六爻随机源</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span>以物取数</span><span>六爻 · 梅花 · 小六壬</span></p>
+        <h1 id="hero-title">一次问事，<br><em>诸法成象。</em></h1>
+        <p class="lede">同一问事时刻，六爻以大气噪声或真实掷币取数纳甲，梅花以农历年月日时起卦，小六壬以农历月日时依次落宫。可单用一法，也可多法同参。</p>
+        <div class="axioms" aria-label="程序原则">
+          <div><strong>物理取数</strong><span>大气噪声或真实掷币</span></div>
+          <div><strong>六爻纳甲</strong><span>六亲 · 世应 · 六神</span></div>
+          <div><strong>时间诸法</strong><span>梅花体用 · 小六壬落宫</span></div>
+        </div>
+      </div>
+      <aside class="hero-quote" aria-label="易传引文">
+        <span class="quote-mark" aria-hidden="true">易</span>
+        <blockquote>寂然不动，感而遂通。</blockquote>
+        <p>《周易 · 系辞》</p>
+      </aside>
+    </section>
+
+    <section class="cast-layout" aria-label="起卦">
+      <form class="card cast-card" id="cast-form">
+        <div class="method-category">
+          <div class="method-tabs" role="tablist" aria-label="术数类别">
+            <button class="method-tab active" id="method-tab-yizhan" type="button" role="tab" aria-selected="true" aria-controls="method-pane-yizhan" data-tab="yizhan">
+              <strong>易占</strong><small>六爻 · 梅花</small>
+            </button>
+            <button class="method-tab" id="method-tab-jianzhan" type="button" role="tab" aria-selected="false" aria-controls="method-pane-jianzhan" data-tab="jianzhan" tabindex="-1">
+              <strong>简占</strong><small>小六壬</small>
+            </button>
+            <button class="method-tab" id="method-tab-sanshi" type="button" role="tab" aria-selected="false" aria-controls="method-pane-sanshi" data-tab="sanshi" tabindex="-1">
+              <strong>三式</strong><small>大六壬 · 奇门 · 太乙</small>
+            </button>
+          </div>
+
+          <div class="method-panes">
+            <div class="method-pane" id="method-pane-yizhan" role="tabpanel" aria-labelledby="method-tab-yizhan" data-pane="yizhan">
+              <fieldset class="field method-field">
+                <legend class="field-label">易占方法 <small>可多选</small></legend>
+                <div class="method-options">
+                  <label class="method-card">
+                    <input type="checkbox" name="method" value="liuyao" checked>
+                    <span class="method-check" aria-hidden="true"></span>
+                    <span class="method-symbol" aria-hidden="true">爻</span>
+                    <span class="method-copy"><strong>六爻纳甲</strong><small>物理随机 · 手动掷币 · 纳甲排盘</small></span>
+                  </label>
+                  <label class="method-card">
+                    <input type="checkbox" name="method" value="meihua" checked>
+                    <span class="method-check" aria-hidden="true"></span>
+                    <span class="method-symbol" aria-hidden="true">梅</span>
+                    <span class="method-copy"><strong>梅花易数</strong><small>时间起卦 · 本互变 · 体用</small></span>
+                  </label>
+                </div>
+              </fieldset>
+            </div>
+
+            <div class="method-pane" id="method-pane-jianzhan" role="tabpanel" aria-labelledby="method-tab-jianzhan" data-pane="jianzhan" hidden>
+              <fieldset class="field method-field">
+                <legend class="field-label">简占方法 <small>可与其他类别同选</small></legend>
+                <div class="method-options single">
+                  <label class="method-card">
+                    <input type="checkbox" name="method" value="xiaoliuren">
+                    <span class="method-check" aria-hidden="true"></span>
+                    <span class="method-symbol" aria-hidden="true">壬</span>
+                    <span class="method-copy"><strong>小六壬</strong><small>农历月日时 · 六宫落位 · 快速取象</small></span>
+                  </label>
+                </div>
+              </fieldset>
+            </div>
+
+            <div class="method-pane" id="method-pane-sanshi" role="tabpanel" aria-labelledby="method-tab-sanshi" data-pane="sanshi" hidden>
+              <div class="method-placeholder">
+                <span class="method-placeholder-mark" aria-hidden="true">式</span>
+                <div>
+                  <strong>三式入口已预留</strong>
+                  <p>大六壬、奇门遁甲、太乙神数将作为独立高级模块接入，规则与流派会分别标注。</p>
+                </div>
+                <div class="method-placeholder-list" aria-label="待接入方法">
+                  <span>大六壬<small>待接入</small></span>
+                  <span>奇门遁甲<small>待接入</small></span>
+                  <span>太乙神数<small>待接入</small></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <p class="method-hint" id="method-hint">已选择六爻与梅花同参；梅花不消耗随机数。</p>
+        </div>
+
+        <div class="section-heading">
+          <span class="step-index">01</span>
+          <div><h2>问事与取数</h2><p>可单用一法，也可多法同参。</p></div>
+        </div>
+
+        <label class="field" for="question">
+          <span class="field-label">所问之事 <small>可留空</small></span>
+          <textarea id="question" name="question" maxlength="160" rows="3" placeholder="例如：这次合作能否顺利推进？"></textarea>
+        </label>
+
+        <label class="field" for="cast-time">
+          <span class="field-label">起卦时间 <small>北京时间 · 六爻排盘 · 梅花与小六壬取时</small></span>
+          <input id="cast-time" name="castTime" type="datetime-local" required>
+        </label>
+
+        <fieldset class="field source-field" id="source-field">
+          <legend class="field-label">六爻取数方式 <small>梅花、小六壬依时间起课，不消耗随机数</small></legend>
+          <div class="source-options">
+            <label class="source-card">
+              <input type="radio" name="source" value="randomorg" checked>
+              <span class="source-symbol" aria-hidden="true">◌</span>
+              <span class="source-copy"><strong>大气噪声</strong><small>RANDOM.ORG · 物理随机</small></span>
+              <span class="source-badge">推荐</span>
+            </label>
+            <label class="source-card">
+              <input type="radio" name="source" value="manual">
+              <span class="source-symbol" aria-hidden="true">◎</span>
+              <span class="source-copy"><strong>手动掷币</strong><small>三枚实体铜钱 · 离线可用</small></span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="manual-box" id="manual-box" hidden>
+          <div class="manual-heading">
+            <div>
+              <strong>录入实际掷币结果</strong>
+              <p>点击点亮“背”，未点亮为“字”。按初爻至上爻逐次投掷。</p>
+            </div>
+            <button class="text-button" id="clear-manual" type="button">全部归字</button>
+          </div>
+          <div class="manual-lines" id="manual-lines"></div>
+          <label class="attest">
+            <input id="manual-attest" type="checkbox">
+            <span>我已按六次实际投掷结果逐爻核对</span>
+          </label>
+        </div>
+
+        <div class="form-error" id="cast-error" role="alert" hidden></div>
+        <button class="primary-button" id="cast-button" type="submit">
+          <span>静心起卦</span><span aria-hidden="true">→</span>
+        </button>
+        <p class="privacy-note" id="privacy-note">问事不会上传；六爻取物理随机，梅花按同一时刻的农历起卦。</p>
+
+        <div class="cast-stage" id="cast-stage" hidden>
+          <div class="stage-heading"><span id="stage-label">正在取数</span><span id="stage-count">0 / 6</span></div>
+          <div class="stage-coins" id="stage-coins" aria-hidden="true"></div>
+          <div class="stage-lines" id="stage-lines"></div>
+        </div>
+      </form>
+
+      <aside class="card ritual-card">
+        <div class="section-heading compact">
+          <span class="step-index">02</span>
+          <div><h2>随法成卦</h2><p>六爻取数，梅花、小六壬取时。</p></div>
+        </div>
+        <ol class="ritual-steps">
+          <li><span>一</span><p>静心默念所问之事，一事只问一卦。</p></li>
+          <li><span>二</span><p>六爻：三枚铜钱掷六次，自初爻起逐爻记录。</p></li>
+          <li><span>三</span><p>梅花：程序按同一时刻的农历年、月、日、时起卦。</p></li>
+          <li><span>四</span><p>小六壬：按农历月、日、时，从大安起依次落宫。</p></li>
+          <li><span>五</span><p>所选诸法独立成象，可同参，不互相投票。</p></li>
+        </ol>
+        <div class="coin-key">
+          <p class="mini-title">铜钱取数</p>
+          <div><span>背 背 背</span><strong>老阳 · 9 · 重</strong></div>
+          <div><span>背 背 字</span><strong>少阴 · 8 · 拆</strong></div>
+          <div><span>背 字 字</span><strong>少阳 · 7 · 单</strong></div>
+          <div><span>字 字 字</span><strong>老阴 · 6 · 交</strong></div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="result" id="result-section" aria-live="polite" hidden>
+      <div class="reading-header">
+        <div>
+          <p class="eyebrow" id="reading-date"></p>
+          <h2 id="reading-title"></h2>
+          <p class="reading-meta" id="reading-meta"></p>
+        </div>
+        <div class="reading-actions">
+          <button class="ghost-button" id="print-button" type="button">打印排盘</button>
+          <button class="ghost-button" id="export-button" type="button" title="导出为可离线打开、可打印的 HTML 文件">导出结果</button>
+          <button class="ghost-button" id="reset-button" type="button">重新起卦</button>
+        </div>
+      </div>
+
+      <div class="calendar-strip" id="calendar-strip"></div>
+      <div class="oracle-summary" id="oracle-summary"></div>
+
+      <div class="chart-card" id="liuyao-card">
+        <div class="chart-heading">
+          <div><p class="mini-title">六爻 · 纳甲排盘</p><p>六爻自上而下陈列，动爻标记 ○ / ×。</p></div>
+          <div class="chart-legend"><span>○ 老阳动</span><span>× 老阴动</span><span>空 旬空</span><span>破 月破</span></div>
+        </div>
+        <div class="gua-chart" id="chart"></div>
+      </div>
+
+      <div id="meihua-card"></div>
+
+      <div id="xiaoliuren-card"></div>
+
+      <div class="provenance-card" id="provenance"></div>
+      <div class="toss-detail" id="toss-detail"></div>
+    </section>
+
+    <section class="rules" id="rules" aria-labelledby="rules-title">
+      <div class="rules-heading">
+        <p class="eyebrow"><span>计算规则</span><span>可核对</span></p>
+        <h2 id="rules-title">诸法成卦，各有法度。</h2>
+      </div>
+      <div class="rule-grid">
+        <article><span>01</span><h3>六爻取数</h3><p>背为阳取 3，字为阴取 2。三枚合计：6 老阴、7 少阳、8 少阴、9 老阳；6 与 9 为动爻，自初爻至上爻成卦。</p></article>
+        <article><span>02</span><h3>纳甲装卦</h3><p>六爻按上下经卦纳甲定干支，以本卦八宫五行装六亲，依八宫卦序定世应，并排六神、伏神、旬空与月破。</p></article>
+        <article><span>03</span><h3>梅花起数</h3><p>年支数加农历月、日，除 8 取上卦；再加时支数，除 8 取下卦；总数除 6 取动爻，余 0 作 8 或 6。</p></article>
+        <article><span>04</span><h3>互变体用</h3><p>梅花以二三四爻为下互、三四五爻为上互；动爻所在卦为用，另一卦为体，再以五行生克与变卦之用作参看。</p></article>
+        <article><span>05</span><h3>小六壬落宫</h3><p>六宫依次为大安、留连、速喜、赤口、小吉、空亡。以农历月数从大安起落月宫，再从月宫起数日，从日宫起数时，最终所得为课象。</p></article>
+      </div>
+      <p class="disclaimer">本程序用于传统文化研习与自我观照，不提供吉凶断语，也不替代医疗、法律、财务等专业意见。</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>玄枢 · 六爻梅花小六壬</span>
+    <span>物理随机 · 时间起课 · 本地排盘</span>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
