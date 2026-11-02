@@ -4,20 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f2eee4">
-  <meta name="description" content="可选择六爻纳甲、梅花易数、小六壬或多法同参的本地排盘程序。">
+  <meta name="description" content="可选择六爻纳甲、梅花易数、小六壬或多法同参的排盘程序，支持系统随机、大气噪声与实体掷币。">
   <title>玄枢 · 六爻梅花小六壬</title>
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <div class="grain" aria-hidden="true"></div>
   <header class="site-header">
-    <a class="brand" href="/" aria-label="玄枢六爻梅花小六壬首页">
+    <a class="brand" href="./" aria-label="玄枢六爻梅花小六壬首页">
       <span class="brand-seal" aria-hidden="true">易</span>
       <span class="brand-copy"><strong>玄枢</strong><small>六爻 · 梅花 · 小六壬</small></span>
     </a>
     <div class="server-pill" id="server-pill" data-state="checking">
       <span class="server-dot" aria-hidden="true"></span>
-      <span id="server-status">正在检查六爻随机源</span>
+      <span id="server-status">正在初始化随机源</span>
     </div>
   </header>
 
@@ -26,9 +27,9 @@
       <div class="hero-copy">
         <p class="eyebrow"><span>以物取数</span><span>六爻 · 梅花 · 小六壬</span></p>
         <h1 id="hero-title">一次问事，<br><em>诸法成象。</em></h1>
-        <p class="lede">同一问事时刻，六爻以大气噪声或真实掷币取数纳甲，梅花以农历年月日时起卦，小六壬以农历月日时依次落宫。可单用一法，也可多法同参。</p>
+        <p class="lede">同一问事时刻，六爻以系统密码学随机、大气噪声或实体掷币取数纳甲，梅花以农历年月日时起卦，小六壬以农历月日时依次落宫。可单用一法，也可多法同参。</p>
         <div class="axioms" aria-label="程序原则">
-          <div><strong>物理取数</strong><span>大气噪声或真实掷币</span></div>
+          <div><strong>随机取数</strong><span>系统 CSPRNG · 大气噪声 · 实体掷币</span></div>
           <div><strong>六爻纳甲</strong><span>六亲 · 世应 · 六神</span></div>
           <div><strong>时间诸法</strong><span>梅花体用 · 小六壬落宫</span></div>
         </div>
@@ -64,7 +65,7 @@
                     <input type="checkbox" name="method" value="liuyao" checked>
                     <span class="method-check" aria-hidden="true"></span>
                     <span class="method-symbol" aria-hidden="true">爻</span>
-                    <span class="method-copy"><strong>六爻纳甲</strong><small>物理随机 · 手动掷币 · 纳甲排盘</small></span>
+                    <span class="method-copy"><strong>六爻纳甲</strong><small>系统随机 · 手动掷币 · 纳甲排盘</small></span>
                   </label>
                   <label class="method-card">
                     <input type="checkbox" name="method" value="meihua" checked>
@@ -125,18 +126,24 @@
         </label>
 
         <fieldset class="field source-field" id="source-field">
-          <legend class="field-label">六爻取数方式 <small>梅花、小六壬依时间起课，不消耗随机数</small></legend>
+          <legend class="field-label">六爻取数来源 <small>梅花、小六壬依时间起课，不消耗随机数</small></legend>
           <div class="source-options">
             <label class="source-card">
-              <input type="radio" name="source" value="randomorg" checked>
-              <span class="source-symbol" aria-hidden="true">◌</span>
-              <span class="source-copy"><strong>大气噪声</strong><small>RANDOM.ORG · 物理随机</small></span>
+              <input type="radio" name="source" value="system" checked>
+              <span class="source-symbol" aria-hidden="true">◈</span>
+              <span class="source-copy"><strong>系统随机</strong><small>OS CSPRNG · 无需联网</small></span>
               <span class="source-badge">推荐</span>
             </label>
             <label class="source-card">
               <input type="radio" name="source" value="manual">
               <span class="source-symbol" aria-hidden="true">◎</span>
-              <span class="source-copy"><strong>手动掷币</strong><small>三枚实体铜钱 · 离线可用</small></span>
+              <span class="source-copy"><strong>实体掷币</strong><small>三枚铜钱 · 离线可用</small></span>
+            </label>
+            <label class="source-card" id="source-randomorg" hidden>
+              <input type="radio" name="source" value="randomorg">
+              <span class="source-symbol" aria-hidden="true">◌</span>
+              <span class="source-copy"><strong>大气噪声</strong><small>RANDOM.ORG · 需服务</small></span>
+              <span class="source-badge">可选</span>
             </label>
           </div>
         </fieldset>
@@ -160,7 +167,7 @@
         <button class="primary-button" id="cast-button" type="submit">
           <span>静心起卦</span><span aria-hidden="true">→</span>
         </button>
-        <p class="privacy-note" id="privacy-note">问事不会上传；六爻取物理随机，梅花按同一时刻的农历起卦。</p>
+        <p class="privacy-note" id="privacy-note">问事不会上传；六爻使用所选随机来源，梅花按同一时刻的农历起卦。</p>
 
         <div class="cast-stage" id="cast-stage" hidden>
           <div class="stage-heading"><span id="stage-label">正在取数</span><span id="stage-count">0 / 6</span></div>
@@ -242,9 +249,10 @@
 
   <footer class="site-footer">
     <span>玄枢 · 六爻梅花小六壬</span>
-    <span>物理随机 · 时间起课 · 本地排盘</span>
+    <span>随机取数 · 时间起课 · 本地排盘</span>
   </footer>
 
-  <script type="module" src="/app.js"></script>
+  <script src="./config.js"></script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>

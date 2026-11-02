@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   bitsFromCoins,
+  bitsFromRandomBytes,
   branchElement,
   createChart,
   createChartFromCoins,
@@ -219,4 +220,12 @@ test('非 18 位随机数据会被拒绝', () => {
   assert.throws(() => tossesFromBits('0101'), /18 位/);
   assert.throws(() => getHexagramByBits('1111'), /6 位/);
   assert.throws(() => createChart({ bits: '2'.repeat(18), dateTime: DAY }), /18 位/);
+});
+
+test('系统随机字节可无损截取为 18 位', () => {
+  const bytes = new Uint8Array([0b10101010, 0b11001100, 0b11110000]);
+  assert.equal(bitsFromRandomBytes(bytes), '101010101100110011');
+  assert.equal(bitsFromRandomBytes(bytes, 6), '101010');
+  assert.throws(() => bitsFromRandomBytes(bytes, 25), /超出字节容量/);
+  assert.throws(() => bitsFromRandomBytes([1, 2, 3]), /Uint8Array/);
 });

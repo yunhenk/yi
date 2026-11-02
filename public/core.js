@@ -662,7 +662,7 @@ export function createXiaoLiuRenChart({ dateTime, question = '' }) {
 
 export function tossesFromBits(bits) {
   const normalized = String(bits).replace(/\s+/g, '');
-  if (!/^[01]{18}$/.test(normalized)) throw new Error('物理随机数必须恰为 18 位二进制（六次、每次三枚铜钱）');
+  if (!/^[01]{18}$/.test(normalized)) throw new Error('随机数必须恰为 18 位二进制（六次、每次三枚铜钱）');
   return Array.from({ length: 6 }, (_, index) => {
     const coins = normalized.slice(index * 3, index * 3 + 3).split('').map(Number);
     const sum = coins.reduce((total, coin) => total + (coin === 1 ? 3 : 2), 0);
@@ -680,6 +680,14 @@ export function tossesFromBits(bits) {
       ...definitions[sum],
     };
   });
+}
+
+export function bitsFromRandomBytes(bytes, bitLength = 18) {
+  if (!(bytes instanceof Uint8Array)) throw new Error('随机字节必须是 Uint8Array');
+  if (!Number.isInteger(bitLength) || bitLength < 1 || bitLength > bytes.length * 8) {
+    throw new Error('所需随机位数超出字节容量');
+  }
+  return Array.from(bytes, (byte) => byte.toString(2).padStart(8, '0')).join('').slice(0, bitLength);
 }
 
 export function bitsFromCoins(coinsByLine) {

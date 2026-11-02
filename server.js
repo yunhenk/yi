@@ -92,7 +92,7 @@ async function handleEntropy(requestUrl, response) {
     sendJson(response, error.status || 502, {
       ok: false,
       error: error.message,
-      hint: '可切换为“手动掷币”，用真实铜钱或硬币完成六次投掷后录入。',
+      hint: '可切换为“系统随机”，或用真实铜钱完成六次投掷后录入。',
     });
   }
 }

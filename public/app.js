@@ -1,5 +1,6 @@
 import {
   bitsFromCoins,
+  bitsFromRandomBytes,
   createChart,
   createChartFromCoins,
   createMeiHuaChart,
@@ -13,6 +14,13 @@ import {
 const POSITION_CHARS = ['初', '二', '三', '四', '五', '上'];
 const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const runtimeConfig = {
+  apiBase: './',
+  randomOrg: 'auto',
+  ...(globalThis.XUANSHU_CONFIG || {}),
+};
+const apiBaseUrl = new URL(runtimeConfig.apiBase, document.baseURI);
+const apiUrl = (path) => new URL(path.replace(/^\/+/, ''), apiBaseUrl).toString();
 
 const elements = {
   form: document.querySelector('#cast-form'),
@@ -26,6 +34,7 @@ const elements = {
   privacyNote: document.querySelector('#privacy-note'),
   sourceField: document.querySelector('#source-field'),
   sourceInputs: [...document.querySelectorAll('input[name="source"]')],
+  randomOrgSourceCard: document.querySelector('#source-randomorg'),
   manualBox: document.querySelector('#manual-box'),
   manualLines: document.querySelector('#manual-lines'),
   manualAttest: document.querySelector('#manual-attest'),
@@ -75,7 +84,7 @@ function escapeHtml(value) {
 }
 
 function currentSource() {
-  return elements.sourceInputs.find((input) => input.checked)?.value || 'randomorg';
+  return elements.sourceInputs.find((input) => input.checked)?.value || 'system';
 }
 
 function currentMethods() {
@@ -115,16 +124,61 @@ function setServerState(mode, text) {
   elements.serverStatus.textContent = text;
 }
 
-async function checkServer() {
+function systemRandomAvailable() {
+  return typeof globalThis.crypto?.getRandomValues === 'function';
+}
+
+async function checkRandomOrgServer() {
+  const stillRelevant = () => currentMethods().liuyao && currentSource() === 'randomorg';
   try {
-    const response = await fetch('/api/health', { cache: 'no-store' });
+    const response = await fetch(apiUrl('api/health'), { cache: 'no-store' });
     if (!response.ok) throw new Error('服务未响应');
     const payload = await response.json();
     if (!payload.ok) throw new Error('服务未就绪');
-    setServerState('online', '六爻物理随机源已就绪');
+    if (stillRelevant()) setServerState('online', '大气噪声源已就绪');
   } catch {
-    setServerState('offline', '本地服务未连接 · 可手动掷币');
+    if (stillRelevant()) setServerState('offline', '大气噪声需本地服务 · 可切换系统随机');
   }
+}
+
+async function probeRandomOrgAvailability() {
+  const card = elements.randomOrgSourceCard;
+  if (!card) return;
+  if (runtimeConfig.randomOrg === false) {
+    card.hidden = true;
+    return;
+  }
+  if (runtimeConfig.randomOrg === true) {
+    card.hidden = false;
+    return;
+  }
+  try {
+    const response = await fetch(apiUrl('api/health'), { cache: 'no-store' });
+    if (!response.ok) throw new Error('服务未响应');
+    const payload = await response.json();
+    card.hidden = !payload.ok;
+  } catch {
+    card.hidden = true;
+  }
+}
+
+function syncSourceStatus() {
+  const methods = currentMethods();
+  if (!methods.liuyao) {
+    setServerState('online', '时间起课 · 不消耗随机数');
+    return;
+  }
+  const source = currentSource();
+  if (source === 'system') {
+    if (systemRandomAvailable()) setServerState('online', '系统随机源已就绪');
+    else setServerState('offline', '浏览器不支持安全随机数 · 可手动掷币');
+    return;
+  }
+  if (source === 'manual') {
+    setServerState('online', '实体掷币 · 无需随机源');
+    return;
+  }
+  checkRandomOrgServer();
 }
 
 function renderManualLines() {
@@ -183,6 +237,7 @@ function syncSourceUi() {
   elements.sourceField.hidden = !methods.liuyao;
   elements.manualBox.hidden = !(methods.liuyao && manual);
   if (!methods.liuyao || !manual) clearError();
+  syncSourceStatus();
   updateSubmitState();
 }
 
@@ -196,19 +251,19 @@ function updateMethodUi() {
     elements.privacyNote.textContent = '请至少选择一种起卦方式后再起卦。';
   } else if (selectedCount === 3) {
     elements.methodHint.textContent = '已选择六爻、梅花、小六壬同参；三法各自成象，不互相投票。';
-    elements.privacyNote.textContent = '问事不会上传；六爻取物理随机，梅花与小六壬按同一时刻的农历起课。';
+    elements.privacyNote.textContent = '问事不会上传；六爻使用所选随机来源，梅花与小六壬按同一时刻的农历起课。';
   } else if (methods.liuyao && methods.meihua) {
-    elements.methodHint.textContent = '已选择双卦同参；梅花不消耗随机数，六爻仍按物理随机或手动掷币取数。';
-    elements.privacyNote.textContent = '问事不会上传；六爻取物理随机，梅花按同一时刻的农历起卦。';
+    elements.methodHint.textContent = '已选择双卦同参；梅花不消耗随机数，六爻按所选来源取数。';
+    elements.privacyNote.textContent = '问事不会上传；六爻使用所选随机来源，梅花按同一时刻的农历起卦。';
   } else if (methods.liuyao && methods.xiaoliuren) {
-    elements.methodHint.textContent = '已选择六爻与小六壬同参；六爻取物理随机，小六壬按农历月日时落宫。';
-    elements.privacyNote.textContent = '问事不会上传；六爻取物理随机，小六壬按同一时刻的农历月日时起课。';
+    elements.methodHint.textContent = '已选择六爻与小六壬同参；六爻按所选来源取数，小六壬按农历月日时落宫。';
+    elements.privacyNote.textContent = '问事不会上传；六爻使用所选随机来源，小六壬按同一时刻的农历月日时起课。';
   } else if (methods.meihua && methods.xiaoliuren) {
     elements.methodHint.textContent = '已选择梅花与小六壬同参；两者都按同一时刻的农历起课，不消耗随机数。';
     elements.privacyNote.textContent = '问事不会上传；梅花与小六壬均按同一时刻的农历起课，不请求随机源。';
   } else if (methods.liuyao) {
-    elements.methodHint.textContent = '仅生成六爻纳甲；可选择大气噪声或手动掷币。';
-    elements.privacyNote.textContent = '问事不会上传；六爻只使用物理随机数或你录入的真实掷币结果。';
+    elements.methodHint.textContent = '仅生成六爻纳甲；可使用系统随机、大气噪声或手动掷币。';
+    elements.privacyNote.textContent = '问事不会上传；六爻使用你所选的随机来源。';
   } else if (methods.meihua) {
     elements.methodHint.textContent = '仅生成梅花时间卦；不消耗随机数，同一时刻结果固定。';
     elements.privacyNote.textContent = '问事不会上传；梅花只按同一时刻的农历起卦，不请求随机源。';
@@ -242,32 +297,50 @@ async function sha256Hex(text) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-async function fetchPhysicalEntropy() {
+async function fetchRandomOrgEntropy() {
   let response;
   try {
-    response = await fetch('/api/entropy?source=randomorg', { cache: 'no-store' });
+    response = await fetch(apiUrl('api/entropy?source=randomorg'), { cache: 'no-store' });
   } catch {
-    setServerState('offline', '物理随机源连接失败');
-    throw new Error('无法连接本地服务。请确认已运行 npm start，或切换为“手动掷币”。');
+    setServerState('offline', '大气噪声源连接失败');
+    throw new Error('无法连接大气噪声服务。可切换为“系统随机”或“手动掷币”。');
   }
 
   let payload;
   try {
     payload = await response.json();
   } catch {
-    throw new Error('物理随机源返回了无法解析的数据，已拒绝起卦。');
+    throw new Error('大气噪声源返回了无法解析的数据，已拒绝起卦。');
   }
 
   if (!response.ok || !payload.ok) {
-    setServerState('offline', '物理随机源暂不可用');
-    throw new Error(`${payload.error || '物理随机源暂不可用'}。可稍后重试，或切换为“手动掷币”。`);
+    setServerState('offline', '大气噪声源暂不可用');
+    throw new Error(`${payload.error || '大气噪声源暂不可用'}。可稍后重试，或切换为“系统随机”或“手动掷币”。`);
   }
   if (!/^[01]{18}$/.test(payload.bits)) {
     setServerState('offline', '随机数据校验失败');
-    throw new Error('物理随机数据未通过 18 位二进制校验，已拒绝使用。');
+    throw new Error('大气噪声数据未通过 18 位二进制校验，已拒绝使用。');
   }
-  setServerState('online', '物理随机源已就绪');
+  setServerState('online', '大气噪声源已就绪');
   return payload;
+}
+
+async function systemRandomSource() {
+  if (!systemRandomAvailable()) {
+    throw new Error('当前浏览器不支持 Web Crypto 安全随机数，请改用“手动掷币”。');
+  }
+  const bytes = new Uint8Array(3);
+  globalThis.crypto.getRandomValues(bytes);
+  const bits = bitsFromRandomBytes(bytes, 18);
+  return {
+    source: 'system',
+    provider: '系统密码学随机数（OS CSPRNG）',
+    description: '由浏览器 Web Crypto 调用操作系统 CSPRNG 生成；熵源可能包含硬件噪声，但输出不是可单独证明的原始物理比特。',
+    bits,
+    fetchedAt: new Date().toISOString(),
+    digest: await sha256Hex(bits),
+    proofUrl: null,
+  };
 }
 
 async function manualRandomSource() {
@@ -686,11 +759,15 @@ function renderProvenance(chart) {
     elements.provenance.innerHTML = '';
     return;
   }
-  const isManual = source.source === 'manual';
+  const sourceStamps = {
+    system: '六爻 · 系统随机',
+    manual: '六爻 · 实体掷币',
+    randomorg: '六爻 · 大气噪声',
+  };
   const bits = (source.bits || '').match(/.{3}/g)?.join(' ') || source.bits;
   const digest = source.digest ? `SHA-256 ${source.digest}` : '未计算摘要';
   elements.provenance.innerHTML = `
-    <div class="source-stamp">${isManual ? '六爻 · 手动物理随机' : '六爻 · 大气物理随机'}</div>
+    <div class="source-stamp">${escapeHtml(sourceStamps[source.source] || '六爻 · 随机来源')}</div>
     <div class="provenance-main">
       <strong>${escapeHtml(source.provider)}</strong>
       <p>${escapeHtml(source.description)}</p>
@@ -817,8 +894,11 @@ async function handleSubmit(event) {
           question,
           randomSource,
         });
+      } else if (source === 'system') {
+        const entropy = await systemRandomSource();
+        chart = createChart({ bits: entropy.bits, dateTime, question, randomSource: entropy });
       } else {
-        const entropy = await fetchPhysicalEntropy();
+        const entropy = await fetchRandomOrgEntropy();
         chart = createChart({ bits: entropy.bits, dateTime, question, randomSource: entropy });
       }
     }
@@ -916,7 +996,7 @@ function buildExportHtml(chart, meiHua, xiaoLiuRen, styles) {
     titleParts.push(`${hasChart || hasMeiHua ? '小六壬 ' : ''}${xiaoLiuRen.finalPalace.name}`);
   }
   const title = `玄枢${mode} · ${titleParts.join(' / ')}`;
-  const footerText = hasChart ? '物理随机 · 时间起课 · 本地排盘' : '时间起课 · 本地排盘';
+  const footerText = hasChart ? '随机取数 · 时间起课 · 本地排盘' : '时间起课 · 本地排盘';
   const exportedAt = new Intl.DateTimeFormat('zh-CN', {
     timeZone: 'Asia/Shanghai',
     dateStyle: 'long',
@@ -971,7 +1051,7 @@ async function exportReading() {
   try {
     let styles = '';
     try {
-      const response = await fetch('/styles.css', { cache: 'no-store' });
+      const response = await fetch(new URL('styles.css', document.baseURI), { cache: 'no-store' });
       if (response.ok) styles = await response.text();
     } catch {
       styles = '';
@@ -1035,7 +1115,7 @@ function init() {
   activateMethodTab('yizhan');
   updateMethodUi();
   bindEvents();
-  checkServer();
+  probeRandomOrgAvailability();
 }
 
 init();
