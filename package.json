@@ -1,9 +1,9 @@
 {
   "name": "xuanshu-liuyao",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
-  "description": "可选择六爻、梅花、小六壬或多法同参的本地排盘程序",
+  "description": "可选择六爻、梅花、小六壬、大六壬或多法同参的本地排盘程序",
   "scripts": {
     "start": "node server.js",
     "test": "node --test"

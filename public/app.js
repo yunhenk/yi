@@ -3,6 +3,7 @@ import {
   bitsFromRandomBytes,
   createChart,
   createChartFromCoins,
+  createDaLiuRenChart,
   createMeiHuaChart,
   createXiaoLiuRenChart,
   formatLineType,
@@ -58,6 +59,7 @@ const elements = {
   chart: document.querySelector('#chart'),
   meiHuaCard: document.querySelector('#meihua-card'),
   xiaoliurenCard: document.querySelector('#xiaoliuren-card'),
+  daLiuRenCard: document.querySelector('#daliuren-card'),
   provenance: document.querySelector('#provenance'),
   tossDetail: document.querySelector('#toss-detail'),
   printButton: document.querySelector('#print-button'),
@@ -71,6 +73,7 @@ const state = {
   lastChart: null,
   lastMeiHua: null,
   lastXiaoLiuRen: null,
+  lastDaLiuRen: null,
   lastCalendar: null,
 };
 
@@ -93,6 +96,7 @@ function currentMethods() {
     liuyao: selected.has('liuyao'),
     meihua: selected.has('meihua'),
     xiaoliuren: selected.has('xiaoliuren'),
+    daliuren: selected.has('daliuren'),
   };
 }
 
@@ -104,7 +108,7 @@ function setBusy(busy) {
 
 function updateSubmitState() {
   const methods = currentMethods();
-  const noMethods = !methods.liuyao && !methods.meihua && !methods.xiaoliuren;
+  const noMethods = !methods.liuyao && !methods.meihua && !methods.xiaoliuren && !methods.daliuren;
   const manualAndUnverified = methods.liuyao && currentSource() === 'manual' && !elements.manualAttest.checked;
   elements.castButton.disabled = state.busy || noMethods || manualAndUnverified;
 }
@@ -243,33 +247,23 @@ function syncSourceUi() {
 
 function updateMethodUi() {
   const methods = currentMethods();
-  const selectedCount = [methods.liuyao, methods.meihua, methods.xiaoliuren].filter(Boolean).length;
-  const noMethods = selectedCount === 0;
+  const labels = [];
+  if (methods.liuyao) labels.push('六爻');
+  if (methods.meihua) labels.push('梅花');
+  if (methods.xiaoliuren) labels.push('小六壬');
+  if (methods.daliuren) labels.push('大六壬');
+  const noMethods = labels.length === 0;
   elements.methodHint.dataset.state = noMethods ? 'invalid' : '';
   if (noMethods) {
     elements.methodHint.textContent = '请至少选择一种起卦方式。';
     elements.privacyNote.textContent = '请至少选择一种起卦方式后再起卦。';
-  } else if (selectedCount === 3) {
-    elements.methodHint.textContent = '已选择六爻、梅花、小六壬同参；三法各自成象，不互相投票。';
-    elements.privacyNote.textContent = '问事不会上传；六爻使用所选随机来源，梅花与小六壬按同一时刻的农历起课。';
-  } else if (methods.liuyao && methods.meihua) {
-    elements.methodHint.textContent = '已选择双卦同参；梅花不消耗随机数，六爻按所选来源取数。';
-    elements.privacyNote.textContent = '问事不会上传；六爻使用所选随机来源，梅花按同一时刻的农历起卦。';
-  } else if (methods.liuyao && methods.xiaoliuren) {
-    elements.methodHint.textContent = '已选择六爻与小六壬同参；六爻按所选来源取数，小六壬按农历月日时落宫。';
-    elements.privacyNote.textContent = '问事不会上传；六爻使用所选随机来源，小六壬按同一时刻的农历月日时起课。';
-  } else if (methods.meihua && methods.xiaoliuren) {
-    elements.methodHint.textContent = '已选择梅花与小六壬同参；两者都按同一时刻的农历起课，不消耗随机数。';
-    elements.privacyNote.textContent = '问事不会上传；梅花与小六壬均按同一时刻的农历起课，不请求随机源。';
-  } else if (methods.liuyao) {
-    elements.methodHint.textContent = '仅生成六爻纳甲；可使用系统随机、大气噪声或手动掷币。';
-    elements.privacyNote.textContent = '问事不会上传；六爻使用你所选的随机来源。';
-  } else if (methods.meihua) {
-    elements.methodHint.textContent = '仅生成梅花时间卦；不消耗随机数，同一时刻结果固定。';
-    elements.privacyNote.textContent = '问事不会上传；梅花只按同一时刻的农历起卦，不请求随机源。';
   } else {
-    elements.methodHint.textContent = '仅生成小六壬；按农历月、日、时依次落宫，不消耗随机数。';
-    elements.privacyNote.textContent = '问事不会上传；小六壬只按同一时刻的农历月、日、时落宫，不请求随机源。';
+    const timeMethods = methods.meihua || methods.xiaoliuren || methods.daliuren;
+    const notes = [];
+    if (methods.liuyao) notes.push('六爻使用所选随机来源');
+    if (timeMethods) notes.push('时间诸法按同一时刻起课，不消耗随机数');
+    elements.methodHint.textContent = `已选择${labels.join('、')}同参；各法独立成象，不互相投票。`;
+    elements.privacyNote.textContent = `问事不会上传；${notes.join('；')}。`;
   }
   syncSourceUi();
 }
@@ -526,6 +520,43 @@ function renderXiaoLiuRenSummary(xiaoLiuRen) {
   `;
 }
 
+function renderDaLiuRenCalendar(daLiuRen) {
+  const calendar = daLiuRen.calendar;
+  const items = [
+    { label: '起课时间', value: formatDateShort(calendar), note: `${calendar.hourBranch}时 · 北京时间` },
+    { label: '月将', value: `${daLiuRen.monthGeneral.branch}将${daLiuRen.monthGeneral.name}`, note: `${daLiuRen.monthGeneral.term}后` },
+    { label: '日柱', value: calendar.dayGanZhi, note: `日干${daLiuRen.dayStem}寄${daLiuRen.lodge}` },
+    { label: '占时', value: `${calendar.hourBranch}时`, note: `天盘${daLiuRen.monthGeneral.branch}加${calendar.hourBranch}` },
+    { label: '贵人', value: `${daLiuRen.generals.nobleBranch} · ${daLiuRen.generals.directionLabel}`, note: `${daLiuRen.generals.dayNight}占 · 临${daLiuRen.generals.nobleEarth}` },
+    { label: '旬空', value: daLiuRen.xunKong.join(''), note: `${calendar.xun} · 驿马${daLiuRen.yima}` },
+  ];
+  elements.calendarStrip.innerHTML = items.map((item) => `
+    <div class="calendar-item">
+      <span>${item.label}</span>
+      <strong>${escapeHtml(item.value)}</strong>
+      <small>${escapeHtml(item.note)}</small>
+    </div>
+  `).join('');
+}
+
+function renderDaLiuRenSummary(daLiuRen) {
+  const t = daLiuRen.transmissions;
+  const initial = t.list[0];
+  elements.oracleSummary.innerHTML = `
+    <div class="summary-side">
+      <p>大六壬 · ${escapeHtml(daLiuRen.monthGeneral.branch)}将${escapeHtml(daLiuRen.monthGeneral.name)}加${escapeHtml(daLiuRen.calendar.hourBranch)}时</p>
+      <h3>${escapeHtml(t.initial)} → ${escapeHtml(t.middle)} → ${escapeHtml(t.final)}</h3>
+      <small>${escapeHtml(t.rule)}发用 · 课体${escapeHtml(t.method)} · ${escapeHtml(daLiuRen.generals.dayNight)}贵${escapeHtml(daLiuRen.generals.nobleBranch)}${escapeHtml(daLiuRen.generals.directionLabel)}</small>
+    </div>
+    <div class="summary-arrow" aria-hidden="true"><span>→</span></div>
+    <div class="summary-side">
+      <p>初传用神</p>
+      <h3>${escapeHtml(initial.branch)}</h3>
+      <small>${escapeHtml(initial.element)} · ${escapeHtml(initial.relative)} · ${escapeHtml(initial.general)} · 旬空${escapeHtml(daLiuRen.xunKong.join(''))} · 驿马${escapeHtml(daLiuRen.yima)}</small>
+    </div>
+  `;
+}
+
 function yaoMark(yinYang, moving, extraClass = '') {
   const kind = yinYang === '阳' ? 'yang' : 'yin';
   const movingClass = moving ? ' moving' : '';
@@ -753,6 +784,99 @@ function renderXiaoLiuRen(xiaoLiuRen) {
   `;
 }
 
+function renderDaLiuRen(daLiuRen) {
+  if (!daLiuRen || !daLiuRen.transmissions?.initial) {
+    elements.daLiuRenCard.innerHTML = `
+      <div class="daliuren-card">
+        <div class="chart-heading">
+          <div><p class="mini-title">大六壬 · 月将加时</p><p>${daLiuRen?.error ? escapeHtml(daLiuRen.error) : '本次未能生成大六壬课式。'}</p></div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const plate = daLiuRen.plate.map((cell) => `
+    <div class="dlr-palace${cell.isDayBranch ? ' is-day-branch' : ''}${cell.isDayStemLodge ? ' is-lodge' : ''}">
+      <span class="dlr-earth">${escapeHtml(cell.earth)}</span>
+      <strong>${escapeHtml(cell.heaven)}</strong>
+      <small>${escapeHtml(cell.general)}</small>
+    </div>
+  `).join('');
+
+  const courses = daLiuRen.courses.map((course) => {
+    const general = daLiuRen.generals.byBranch[course.upper];
+    return `
+      <div class="dlr-course">
+        <span class="dlr-course-name">${escapeHtml(course.name)} · ${escapeHtml(course.kind)}</span>
+        <strong>${escapeHtml(course.upper)}<small>${escapeHtml(course.upperElement)} · ${escapeHtml(course.upperRelative)} · ${escapeHtml(general)}</small></strong>
+        <span class="dlr-course-lower">${escapeHtml(course.lowerKind)}：${escapeHtml(course.lowerDisplay)}</span>
+        <em class="dlr-relation dlr-relation-${course.relation.tone}">${escapeHtml(course.relation.label)}</em>
+      </div>
+    `;
+  }).join('');
+
+  const transmissions = daLiuRen.transmissions.list.map((item, index) => `
+    <div class="dlr-transmission">
+      <span>${escapeHtml(item.label)}</span>
+      <strong>${escapeHtml(item.branch)}</strong>
+      <small>${escapeHtml(item.element)} · ${escapeHtml(item.relative)} · ${escapeHtml(item.general)}</small>
+      <div class="dlr-tags">
+        ${item.void ? '<span class="tag void">空</span>' : ''}
+        ${item.yima ? '<span class="tag">驿马</span>' : ''}
+      </div>
+    </div>
+    ${index < daLiuRen.transmissions.list.length - 1 ? '<div class="dlr-arrow" aria-hidden="true"><span>→</span></div>' : ''}
+  `).join('');
+
+  const steps = daLiuRen.steps.map((step) => `
+    <li>
+      <strong>${escapeHtml(step.title)}</strong>
+      <p>${escapeHtml(step.detail)}</p>
+    </li>
+  `).join('');
+
+  elements.daLiuRenCard.innerHTML = `
+    <div class="daliuren-card">
+      <div class="chart-heading">
+        <div>
+          <p class="mini-title">大六壬 · 月将加时</p>
+          <p>以月将加占时立天地盘，取四课、发三传、布十二天将；每一步推演依据一并列出。</p>
+        </div>
+        <div class="meihua-badge">三式 · 壬</div>
+      </div>
+
+      <div class="dlr-meta">
+        <span>四柱 <strong>${escapeHtml(daLiuRen.calendar.yearGanZhi)} ${escapeHtml(daLiuRen.calendar.monthGanZhi)} ${escapeHtml(daLiuRen.calendar.dayGanZhi)} ${escapeHtml(daLiuRen.calendar.hourGanZhi)}</strong></span>
+        <span>月将 <strong>${escapeHtml(daLiuRen.monthGeneral.branch)}将${escapeHtml(daLiuRen.monthGeneral.name)}</strong></span>
+        <span>占时 <strong>${escapeHtml(daLiuRen.calendar.hourBranch)}时</strong></span>
+        <span>日干 <strong>${escapeHtml(daLiuRen.dayStem)} · 寄${escapeHtml(daLiuRen.lodge)}</strong></span>
+        <span>日支 <strong>${escapeHtml(daLiuRen.dayBranch)}</strong></span>
+        <span>贵人 <strong>${escapeHtml(daLiuRen.generals.dayNight)}贵${escapeHtml(daLiuRen.generals.nobleBranch)} · ${escapeHtml(daLiuRen.generals.directionLabel)}</strong></span>
+      </div>
+
+      <div class="dlr-plate" aria-label="天地盘十二宫">${plate}</div>
+
+      <div class="dlr-grid">
+        <section class="dlr-section">
+          <h3>四课</h3>
+          <div class="dlr-courses">${courses}</div>
+        </section>
+        <section class="dlr-section">
+          <h3>三传</h3>
+          <div class="dlr-transmissions">${transmissions}</div>
+          <p class="dlr-method"><strong>${escapeHtml(daLiuRen.transmissions.rule)} · ${escapeHtml(daLiuRen.transmissions.method)}</strong>　${escapeHtml(daLiuRen.transmissions.note)}</p>
+        </section>
+      </div>
+
+      <div class="dlr-trace">
+        <h3>推演过程</h3>
+        <ol class="dlr-steps">${steps}</ol>
+      </div>
+    </div>
+  `;
+}
+
 function renderProvenance(chart) {
   const source = chart.randomSource;
   if (!source) {
@@ -794,16 +918,18 @@ function renderTossDetail(chart) {
   `;
 }
 
-function renderResult({ chart = null, meiHua = null, xiaoLiuRen = null }) {
+function renderResult({ chart = null, meiHua = null, xiaoLiuRen = null, daLiuRen = null }) {
   const meiHuaResult = meiHua?.main ? meiHua : null;
   const xiaoLiuRenResult = xiaoLiuRen?.finalPalace ? xiaoLiuRen : null;
+  const daLiuRenResult = daLiuRen?.transmissions?.initial ? daLiuRen : null;
   state.lastChart = chart;
   state.lastMeiHua = meiHuaResult;
   state.lastXiaoLiuRen = xiaoLiuRenResult;
-  const calendar = chart?.calendar || meiHuaResult?.calendar || xiaoLiuRenResult?.calendar;
+  state.lastDaLiuRen = daLiuRenResult;
+  const calendar = chart?.calendar || meiHuaResult?.calendar || xiaoLiuRenResult?.calendar || daLiuRenResult?.calendar;
   if (!calendar) throw new Error('缺少起卦时间信息，无法渲染结果。');
   state.lastCalendar = calendar;
-  const questionText = chart?.question || meiHua?.question || xiaoLiuRen?.question || '';
+  const questionText = chart?.question || meiHua?.question || xiaoLiuRen?.question || daLiuRen?.question || '';
   const question = questionText ? `<span class="reading-question">问：${escapeHtml(questionText)}</span>` : '';
 
   elements.readingDate.textContent = `${calendar.dateText} · 北京时间`;
@@ -812,8 +938,11 @@ function renderResult({ chart = null, meiHua = null, xiaoLiuRen = null }) {
     elements.readingTitle.innerHTML = `${escapeHtml(chart.main.name)}${changedTitle}`;
   } else if (meiHuaResult) {
     elements.readingTitle.innerHTML = `${escapeHtml(meiHuaResult.main.name)} <span class="title-arrow">之</span> ${escapeHtml(meiHuaResult.changed.name)}`;
-  } else {
+  } else if (xiaoLiuRenResult) {
     elements.readingTitle.innerHTML = `${escapeHtml(xiaoLiuRenResult.finalPalace.name)} <span class="title-arrow">·</span> 小六壬`;
+  } else {
+    const t = daLiuRenResult.transmissions;
+    elements.readingTitle.innerHTML = `${escapeHtml(t.initial)}${escapeHtml(t.middle)}${escapeHtml(t.final)} <span class="title-arrow">·</span> 大六壬`;
   }
 
   const metaParts = [];
@@ -828,15 +957,21 @@ function renderResult({ chart = null, meiHua = null, xiaoLiuRen = null }) {
     const path = xiaoLiuRenResult.steps.map((step) => `${step.label}${step.palace.name}`).join(' → ');
     metaParts.push(`小六壬 · 月日时 <span class="meta-divider">/</span> ${escapeHtml(xiaoLiuRenResult.lunar.text)} ${escapeHtml(xiaoLiuRenResult.calendar.hourBranch)}时 <span class="meta-divider">/</span> ${escapeHtml(path)} · ${escapeHtml(xiaoLiuRenResult.finalPalace.element)} · ${escapeHtml(xiaoLiuRenResult.finalPalace.level)}`);
   }
+  if (daLiuRenResult) {
+    const t = daLiuRenResult.transmissions;
+    metaParts.push(`大六壬 · 月将加时 <span class="meta-divider">/</span> ${escapeHtml(daLiuRenResult.monthGeneral.branch)}将${escapeHtml(daLiuRenResult.monthGeneral.name)}加${escapeHtml(daLiuRenResult.calendar.hourBranch)}时 <span class="meta-divider">/</span> ${escapeHtml(t.initial)} → ${escapeHtml(t.middle)} → ${escapeHtml(t.final)} · ${escapeHtml(t.method)}`);
+  }
   elements.readingMeta.innerHTML = `${metaParts.join(' <span class="meta-divider">/</span> ')} ${question}`;
 
   if (chart) renderCalendar(chart);
   else if (meiHuaResult) renderMeiHuaCalendar(meiHuaResult);
-  else renderXiaoLiuRenCalendar(xiaoLiuRenResult);
+  else if (xiaoLiuRenResult) renderXiaoLiuRenCalendar(xiaoLiuRenResult);
+  else renderDaLiuRenCalendar(daLiuRenResult);
 
   if (chart) renderSummary(chart);
   else if (meiHuaResult) renderMeiHuaSummary(meiHuaResult);
-  else renderXiaoLiuRenSummary(xiaoLiuRenResult);
+  else if (xiaoLiuRenResult) renderXiaoLiuRenSummary(xiaoLiuRenResult);
+  else renderDaLiuRenSummary(daLiuRenResult);
 
   elements.liuyaoCard.hidden = !chart;
   if (chart) {
@@ -857,6 +992,10 @@ function renderResult({ chart = null, meiHua = null, xiaoLiuRen = null }) {
   if (xiaoLiuRen) renderXiaoLiuRen(xiaoLiuRen);
   else elements.xiaoliurenCard.innerHTML = '';
 
+  elements.daLiuRenCard.hidden = !daLiuRen;
+  if (daLiuRen) renderDaLiuRen(daLiuRen);
+  else elements.daLiuRenCard.innerHTML = '';
+
   elements.result.hidden = false;
   requestAnimationFrame(() => elements.result.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' }));
 }
@@ -866,7 +1005,7 @@ async function handleSubmit(event) {
   if (state.busy) return;
   clearError();
   const methods = currentMethods();
-  if (!methods.liuyao && !methods.meihua && !methods.xiaoliuren) {
+  if (!methods.liuyao && !methods.meihua && !methods.xiaoliuren && !methods.daliuren) {
     showError('请至少选择一种起卦方式。');
     return;
   }
@@ -884,6 +1023,7 @@ async function handleSubmit(event) {
     let chart = null;
     let meiHua = null;
     let xiaoLiuRen = null;
+    let daLiuRen = null;
 
     if (methods.liuyao) {
       if (source === 'manual') {
@@ -921,8 +1061,17 @@ async function handleSubmit(event) {
       }
     }
 
+    if (methods.daliuren) {
+      try {
+        daLiuRen = createDaLiuRenChart({ dateTime, question });
+      } catch (error) {
+        if (!methods.liuyao && !methods.meihua && !methods.xiaoliuren) throw error;
+        daLiuRen = { error: error.message };
+      }
+    }
+
     if (chart) await animateCast(chart.tosses);
-    renderResult({ chart, meiHua, xiaoLiuRen });
+    renderResult({ chart, meiHua, xiaoLiuRen, daLiuRen });
   } catch (error) {
     elements.castStage.hidden = true;
     showError(error.message || '起卦失败，请重试。');
@@ -935,12 +1084,14 @@ function resetReading() {
   state.lastChart = null;
   state.lastMeiHua = null;
   state.lastXiaoLiuRen = null;
+  state.lastDaLiuRen = null;
   state.lastCalendar = null;
   elements.result.hidden = true;
   elements.oracleSummary.innerHTML = '';
   elements.chart.innerHTML = '';
   elements.meiHuaCard.innerHTML = '';
   elements.xiaoliurenCard.innerHTML = '';
+  elements.daLiuRenCard.innerHTML = '';
   elements.provenance.innerHTML = '';
   elements.tossDetail.innerHTML = '';
   elements.question.value = '';
@@ -951,28 +1102,33 @@ function resetReading() {
   setTimeout(() => elements.question.focus(), 250);
 }
 
-function resultMode(chart, meiHua, xiaoLiuRen) {
-  const hasChart = Boolean(chart);
-  const hasMeiHua = Boolean(meiHua?.main);
-  const hasXiaoLiuRen = Boolean(xiaoLiuRen?.finalPalace);
-  if (hasChart && hasMeiHua && hasXiaoLiuRen) return '三法';
-  if (hasChart && hasMeiHua) return '双卦';
-  if (hasChart && hasXiaoLiuRen) return '六爻小六壬';
-  if (hasMeiHua && hasXiaoLiuRen) return '梅花小六壬';
-  if (hasChart) return '六爻';
-  if (hasMeiHua) return '梅花';
-  if (hasXiaoLiuRen) return '小六壬';
-  return '玄枢';
+function resultMode(chart, meiHua, xiaoLiuRen, daLiuRen) {
+  const parts = [];
+  if (chart) parts.push('六爻');
+  if (meiHua?.main) parts.push('梅花');
+  if (xiaoLiuRen?.finalPalace) parts.push('小六壬');
+  if (daLiuRen?.transmissions?.initial) parts.push('大六壬');
+  if (parts.length === 0) return '玄枢';
+  if (parts.length === 1) return parts[0];
+  if (parts.length === 3 && parts.join(':') === '六爻:梅花:小六壬') return '三法';
+  if (parts.length === 2 && parts.join(':') === '六爻:梅花') return '双卦';
+  return parts.join('');
 }
 
-function exportFileName(chart, meiHua, xiaoLiuRen, calendar) {
-  const mode = resultMode(chart, meiHua, xiaoLiuRen);
-  const names = [chart?.main?.name, meiHua?.main?.name, xiaoLiuRen?.finalPalace?.name].filter(Boolean).join('_');
+function exportFileName(chart, meiHua, xiaoLiuRen, daLiuRen, calendar) {
+  const mode = resultMode(chart, meiHua, xiaoLiuRen, daLiuRen);
+  const dlr = daLiuRen?.transmissions;
+  const names = [
+    chart?.main?.name,
+    meiHua?.main?.name,
+    xiaoLiuRen?.finalPalace?.name,
+    dlr ? `${dlr.initial}${dlr.middle}${dlr.final}` : null,
+  ].filter(Boolean).join('_');
   const stamp = (calendar?.dateText || '').replace(/\D/g, '').slice(0, 12);
   return `玄枢${mode}_${names}_${stamp}.html`.replace(/[\\/:*?"<>|]/g, '-');
 }
 
-function buildExportHtml(chart, meiHua, xiaoLiuRen, styles) {
+function buildExportHtml(chart, meiHua, xiaoLiuRen, daLiuRen, styles) {
   const exportedResult = elements.result.cloneNode(true);
   exportedResult.hidden = false;
   exportedResult.removeAttribute('id');
@@ -984,7 +1140,8 @@ function buildExportHtml(chart, meiHua, xiaoLiuRen, styles) {
   const hasChart = Boolean(chart);
   const hasMeiHua = Boolean(meiHua?.main);
   const hasXiaoLiuRen = Boolean(xiaoLiuRen?.finalPalace);
-  const mode = resultMode(chart, meiHua, xiaoLiuRen);
+  const hasDaLiuRen = Boolean(daLiuRen?.transmissions?.initial);
+  const mode = resultMode(chart, meiHua, xiaoLiuRen, daLiuRen);
   const titleParts = [];
   if (hasChart) {
     titleParts.push(`六爻 ${chart.main.name}${chart.changed ? ` 之 ${chart.changed.name}` : ''}`);
@@ -994,6 +1151,10 @@ function buildExportHtml(chart, meiHua, xiaoLiuRen, styles) {
   }
   if (hasXiaoLiuRen) {
     titleParts.push(`${hasChart || hasMeiHua ? '小六壬 ' : ''}${xiaoLiuRen.finalPalace.name}`);
+  }
+  if (hasDaLiuRen) {
+    const t = daLiuRen.transmissions;
+    titleParts.push(`大六壬 ${t.initial} → ${t.middle} → ${t.final}`);
   }
   const title = `玄枢${mode} · ${titleParts.join(' / ')}`;
   const footerText = hasChart ? '随机取数 · 时间起课 · 本地排盘' : '时间起课 · 本地排盘';
@@ -1028,7 +1189,7 @@ function buildExportHtml(chart, meiHua, xiaoLiuRen, styles) {
   <header class="site-header">
     <div class="brand">
       <span class="brand-seal" aria-hidden="true">易</span>
-      <span class="brand-copy"><strong>玄枢</strong><small>六爻 · 梅花 · 小六壬</small></span>
+      <span class="brand-copy"><strong>玄枢</strong><small>六爻 · 梅花 · 小六壬 · 大六壬</small></span>
     </div>
     <div class="server-pill" data-state="online"><span class="server-dot" aria-hidden="true"></span><span>离线${mode}结果</span></div>
   </header>
@@ -1036,13 +1197,13 @@ function buildExportHtml(chart, meiHua, xiaoLiuRen, styles) {
     ${exportedResult.outerHTML}
     <p class="export-footer-note">导出于 ${escapeHtml(exportedAt)} · 可用浏览器打印为 PDF</p>
   </main>
-  <footer class="site-footer"><span>玄枢 · 六爻梅花小六壬</span><span>${escapeHtml(footerText)}</span></footer>
+  <footer class="site-footer"><span>玄枢 · 六爻梅花小六壬大六壬</span><span>${escapeHtml(footerText)}</span></footer>
 </body>
 </html>`;
 }
 
 async function exportReading() {
-  if ((!state.lastChart && !state.lastMeiHua && !state.lastXiaoLiuRen) || !elements.exportButton) return;
+  if ((!state.lastChart && !state.lastMeiHua && !state.lastXiaoLiuRen && !state.lastDaLiuRen) || !elements.exportButton) return;
   const button = elements.exportButton;
   const originalText = button.textContent;
   button.disabled = true;
@@ -1057,12 +1218,12 @@ async function exportReading() {
       styles = '';
     }
 
-    const html = buildExportHtml(state.lastChart, state.lastMeiHua, state.lastXiaoLiuRen, styles);
+    const html = buildExportHtml(state.lastChart, state.lastMeiHua, state.lastXiaoLiuRen, state.lastDaLiuRen, styles);
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = exportFileName(state.lastChart, state.lastMeiHua, state.lastXiaoLiuRen, state.lastCalendar);
+    link.download = exportFileName(state.lastChart, state.lastMeiHua, state.lastXiaoLiuRen, state.lastDaLiuRen, state.lastCalendar);
     document.body.appendChild(link);
     link.click();
     link.remove();

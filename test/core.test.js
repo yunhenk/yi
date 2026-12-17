@@ -6,6 +6,7 @@ import {
   branchElement,
   createChart,
   createChartFromCoins,
+  createDaLiuRenChart,
   createMeiHuaChart,
   createXiaoLiuRenChart,
   getCalendarInfo,
@@ -228,4 +229,91 @@ test('系统随机字节可无损截取为 18 位', () => {
   assert.equal(bitsFromRandomBytes(bytes, 6), '101010');
   assert.throws(() => bitsFromRandomBytes(bytes, 25), /超出字节容量/);
   assert.throws(() => bitsFromRandomBytes([1, 2, 3]), /Uint8Array/);
+});
+
+test('大六壬月将按太阳黄经所过中气判定', () => {
+  const cases = [
+    ['2024-02-10T12:00', '子', '神后'],
+    ['2024-03-21T08:00', '戌', '河魁'],
+    ['2024-06-22T12:00', '未', '小吉'],
+    ['2024-11-03T12:00', '卯', '太冲'],
+  ];
+  for (const [dateTime, branch, name] of cases) {
+    const chart = createDaLiuRenChart({ dateTime });
+    assert.equal(chart.monthGeneral.branch, branch, dateTime);
+    assert.equal(chart.monthGeneral.name, name, dateTime);
+  }
+});
+
+test('大六壬月将加占时立天地盘，十二神为地支全排列', () => {
+  const chart = createDaLiuRenChart({ dateTime: '2024-02-10T12:00' });
+  assert.equal(chart.monthGeneral.branch, '子');
+  assert.equal(chart.calendar.hourBranch, '午');
+  assert.equal(chart.plate.length, 12);
+  assert.deepEqual(new Set(chart.plate.map((cell) => cell.heaven)).size, 12);
+  const byEarth = Object.fromEntries(chart.plate.map((cell) => [cell.earth, cell.heaven]));
+  // 子将加午时：地盘午上是子，地盘卯上是酉，地盘寅上是申。
+  assert.equal(byEarth['午'], '子');
+  assert.equal(byEarth['卯'], '酉');
+  assert.equal(byEarth['寅'], '申');
+});
+
+test('大六壬四课取干上神、干阴神、支上神、支阴神', () => {
+  const chart = createDaLiuRenChart({ dateTime: '2026-11-02T16:01' });
+  assert.equal(chart.calendar.dayGanZhi, '庚辰');
+  assert.equal(chart.monthGeneral.branch, '卯');
+  assert.equal(chart.lodge, '申');
+  assert.deepEqual(chart.courses.map((course) => course.upper), ['卯', '戌', '亥', '午']);
+  assert.deepEqual(chart.courses.map((course) => course.relation.label), ['下贼上', '下贼上', '下贼上', '下贼上']);
+  // 四课俱贼，取与日干庚（阳）相比者，再以涉害取用。
+  assert.equal(chart.transmissions.rule, '贼克');
+  assert.equal(chart.transmissions.method, '涉害');
+  assert.deepEqual(
+    [chart.transmissions.initial, chart.transmissions.middle, chart.transmissions.final],
+    ['午', '丑', '申'],
+  );
+  assert.equal(chart.transmissions.list.length, 3);
+});
+
+test('大六壬昼夜贵人、顺逆布十二天将', () => {
+  const day = createDaLiuRenChart({ dateTime: '2024-02-10T12:00' });
+  assert.equal(day.generals.dayNight, '昼');
+  assert.equal(day.generals.nobleBranch, '丑');
+  assert.equal(day.generals.directionLabel, '逆布');
+  assert.equal(day.generals.byBranch['丑'], '贵人');
+
+  const night = createDaLiuRenChart({ dateTime: '2024-02-10T00:30' });
+  assert.equal(night.generals.dayNight, '夜');
+  assert.equal(night.generals.nobleBranch, '未');
+  assert.equal(night.generals.byBranch['未'], '贵人');
+  assert.equal(new Set(Object.values(night.generals.byBranch)).size, 12);
+});
+
+test('大六壬伏吟取刑、返吟取冲', () => {
+  const fuyin = createDaLiuRenChart({ dateTime: '2024-02-10T00:30' });
+  assert.equal(fuyin.transmissions.rule, '伏吟');
+  assert.equal(fuyin.transmissions.method, '自任');
+  assert.deepEqual(
+    [fuyin.transmissions.initial, fuyin.transmissions.middle, fuyin.transmissions.final],
+    ['寅', '巳', '申'],
+  );
+
+  const fanyin = createDaLiuRenChart({ dateTime: '2024-02-10T12:00' });
+  assert.equal(fanyin.transmissions.rule, '返吟');
+  assert.deepEqual(
+    [fanyin.transmissions.initial, fanyin.transmissions.middle, fanyin.transmissions.final],
+    ['寅', '申', '寅'],
+  );
+});
+
+test('大六壬列出六步推演过程，且结果为确定性计算', () => {
+  const first = createDaLiuRenChart({ dateTime: '2026-11-02T16:01', question: '测试' });
+  const second = createDaLiuRenChart({ dateTime: '2026-11-02T16:01', question: '测试' });
+  assert.equal(first.steps.length, 6);
+  assert.deepEqual(first.steps.map((step) => step.key), ['calendar', 'plate', 'courses', 'transmissions', 'generals', 'shensha']);
+  assert.ok(first.steps.every((step) => step.title && step.detail));
+  assert.equal(first.question, '测试');
+  assert.deepEqual(first.summary, second.summary);
+  assert.deepEqual(first.plate, second.plate);
+  assert.equal(first.transmissions.initial, second.transmissions.initial);
 });

@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f2eee4">
-  <meta name="description" content="可选择六爻纳甲、梅花易数、小六壬或多法同参的排盘程序，支持系统随机、大气噪声与实体掷币。">
-  <title>玄枢 · 六爻梅花小六壬</title>
+  <meta name="description" content="可选择六爻纳甲、梅花易数、小六壬、大六壬或多法同参的排盘程序，支持系统随机、大气噪声与实体掷币。">
+  <title>玄枢 · 六爻梅花小六壬大六壬</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <div class="grain" aria-hidden="true"></div>
   <header class="site-header">
-    <a class="brand" href="./" aria-label="玄枢六爻梅花小六壬首页">
+    <a class="brand" href="./" aria-label="玄枢六爻梅花小六壬大六壬首页">
       <span class="brand-seal" aria-hidden="true">易</span>
-      <span class="brand-copy"><strong>玄枢</strong><small>六爻 · 梅花 · 小六壬</small></span>
+      <span class="brand-copy"><strong>玄枢</strong><small>六爻 · 梅花 · 小六壬 · 大六壬</small></span>
     </a>
     <div class="server-pill" id="server-pill" data-state="checking">
       <span class="server-dot" aria-hidden="true"></span>
@@ -25,13 +25,13 @@
   <main class="shell">
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <p class="eyebrow"><span>以物取数</span><span>六爻 · 梅花 · 小六壬</span></p>
+        <p class="eyebrow"><span>以物取数</span><span>六爻 · 梅花 · 小六壬 · 大六壬</span></p>
         <h1 id="hero-title">一次问事，<br><em>诸法成象。</em></h1>
-        <p class="lede">同一问事时刻，六爻以系统密码学随机、大气噪声或实体掷币取数纳甲，梅花以农历年月日时起卦，小六壬以农历月日时依次落宫。可单用一法，也可多法同参。</p>
+        <p class="lede">同一问事时刻，六爻以系统密码学随机、大气噪声或实体掷币取数纳甲，梅花以农历年月日时起卦，小六壬以农历月日时依次落宫，大六壬以月将加占时立天地盘、发三传。可单用一法，也可多法同参。</p>
         <div class="axioms" aria-label="程序原则">
           <div><strong>随机取数</strong><span>系统 CSPRNG · 大气噪声 · 实体掷币</span></div>
           <div><strong>六爻纳甲</strong><span>六亲 · 世应 · 六神</span></div>
-          <div><strong>时间诸法</strong><span>梅花体用 · 小六壬落宫</span></div>
+          <div><strong>时间诸法</strong><span>梅花体用 · 小六壬落宫 · 大六壬三传</span></div>
         </div>
       </div>
       <aside class="hero-quote" aria-label="易传引文">
@@ -92,14 +92,24 @@
             </div>
 
             <div class="method-pane" id="method-pane-sanshi" role="tabpanel" aria-labelledby="method-tab-sanshi" data-pane="sanshi" hidden>
+              <fieldset class="field method-field">
+                <legend class="field-label">三式 · 大六壬 <small>月将加时 · 四课三传</small></legend>
+                <div class="method-options single">
+                  <label class="method-card">
+                    <input type="checkbox" name="method" value="daliuren">
+                    <span class="method-check" aria-hidden="true"></span>
+                    <span class="method-symbol" aria-hidden="true">壬</span>
+                    <span class="method-copy"><strong>大六壬</strong><small>月将加时 · 天地盘 · 四课三传 · 十二天将</small></span>
+                  </label>
+                </div>
+              </fieldset>
               <div class="method-placeholder">
                 <span class="method-placeholder-mark" aria-hidden="true">式</span>
                 <div>
-                  <strong>三式入口已预留</strong>
-                  <p>大六壬、奇门遁甲、太乙神数将作为独立高级模块接入，规则与流派会分别标注。</p>
+                  <strong>奇门遁甲 · 太乙神数仍预留</strong>
+                  <p>将作为独立高级模块接入，规则与流派会分别标注。</p>
                 </div>
-                <div class="method-placeholder-list" aria-label="待接入方法">
-                  <span>大六壬<small>待接入</small></span>
+                <div class="method-placeholder-list two" aria-label="待接入方法">
                   <span>奇门遁甲<small>待接入</small></span>
                   <span>太乙神数<small>待接入</small></span>
                 </div>
@@ -121,7 +131,7 @@
         </label>
 
         <label class="field" for="cast-time">
-          <span class="field-label">起卦时间 <small>北京时间 · 六爻排盘 · 梅花与小六壬取时</small></span>
+          <span class="field-label">起卦时间 <small>北京时间 · 六爻排盘 · 梅花、小六壬与大六壬取时</small></span>
           <input id="cast-time" name="castTime" type="datetime-local" required>
         </label>
 
@@ -186,7 +196,8 @@
           <li><span>二</span><p>六爻：三枚铜钱掷六次，自初爻起逐爻记录。</p></li>
           <li><span>三</span><p>梅花：程序按同一时刻的农历年、月、日、时起卦。</p></li>
           <li><span>四</span><p>小六壬：按农历月、日、时，从大安起依次落宫。</p></li>
-          <li><span>五</span><p>所选诸法独立成象，可同参，不互相投票。</p></li>
+          <li><span>五</span><p>大六壬：以月将加占时立天地盘，取四课、发三传、布天将。</p></li>
+          <li><span>六</span><p>所选诸法独立成象，可同参，不互相投票。</p></li>
         </ol>
         <div class="coin-key">
           <p class="mini-title">铜钱取数</p>
@@ -227,6 +238,8 @@
 
       <div id="xiaoliuren-card"></div>
 
+      <div id="daliuren-card"></div>
+
       <div class="provenance-card" id="provenance"></div>
       <div class="toss-detail" id="toss-detail"></div>
     </section>
@@ -242,13 +255,15 @@
         <article><span>03</span><h3>梅花起数</h3><p>年支数加农历月、日，除 8 取上卦；再加时支数，除 8 取下卦；总数除 6 取动爻，余 0 作 8 或 6。</p></article>
         <article><span>04</span><h3>互变体用</h3><p>梅花以二三四爻为下互、三四五爻为上互；动爻所在卦为用，另一卦为体，再以五行生克与变卦之用作参看。</p></article>
         <article><span>05</span><h3>小六壬落宫</h3><p>六宫依次为大安、留连、速喜、赤口、小吉、空亡。以农历月数从大安起落月宫，再从月宫起数日，从日宫起数时，最终所得为课象。</p></article>
+        <article><span>06</span><h3>大六壬起课</h3><p>以太阳黄经定月将，月将加占时立天地盘；日干寄宫取干上神、干阴神，日支取支上神、支阴神为四课。日干起贵人，昼用阳贵、夜用阴贵，临亥至辰顺布、临巳至戌逆布十二天将。</p></article>
+        <article><span>07</span><h3>三传九宗门</h3><p>四课以克贼发用，依次用比用、涉害决疑；无克则取遥克，次及昴星、别责、八专，并单独处理伏吟、返吟。初传既定，中末传取上神递进（特殊课体按刑冲与三合取用）。</p></article>
       </div>
       <p class="disclaimer">本程序用于传统文化研习与自我观照，不提供吉凶断语，也不替代医疗、法律、财务等专业意见。</p>
     </section>
   </main>
 
   <footer class="site-footer">
-    <span>玄枢 · 六爻梅花小六壬</span>
+    <span>玄枢 · 六爻梅花小六壬大六壬</span>
     <span>随机取数 · 时间起课 · 本地排盘</span>
   </footer>
 

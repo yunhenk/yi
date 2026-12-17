@@ -572,6 +572,7 @@ a {
   grid-template-columns: 38px minmax(0, 1fr);
   gap: 12px 14px;
   align-items: start;
+  margin-top: 12px;
   padding: 18px;
   border: 1px dashed var(--line-strong);
   border-radius: 14px;
@@ -628,6 +629,10 @@ a {
   font-family: var(--sans);
   font-size: 9px;
   white-space: nowrap;
+}
+
+.method-placeholder-list.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 textarea,
@@ -1965,6 +1970,285 @@ textarea::placeholder {
   text-align: right;
 }
 
+.daliuren-card {
+  margin-top: 24px;
+  padding: clamp(22px, 3vw, 34px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background:
+    radial-gradient(circle at 10% 0%, rgba(168, 133, 80, 0.1), transparent 32%),
+    linear-gradient(155deg, rgba(255, 253, 248, 0.86), rgba(239, 232, 218, 0.62));
+  box-shadow: var(--shadow);
+}
+
+.daliuren-card .chart-heading {
+  margin-bottom: 14px;
+}
+
+.dlr-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 16px;
+}
+
+.dlr-meta > span {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.4);
+  color: var(--ink-faint);
+  font-family: var(--sans);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.dlr-meta strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.dlr-plate {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.dlr-palace {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 11px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 253, 248, 0.34);
+  text-align: center;
+}
+
+.dlr-palace.is-day-branch {
+  border-color: rgba(170, 63, 47, 0.4);
+  background: rgba(170, 63, 47, 0.05);
+}
+
+.dlr-palace.is-lodge {
+  box-shadow: inset 0 0 0 1px rgba(168, 133, 80, 0.35);
+}
+
+.dlr-earth {
+  color: var(--ink-faint);
+  font-family: var(--sans);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+}
+
+.dlr-palace strong {
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+
+.dlr-palace small {
+  color: var(--gold);
+  font-family: var(--sans);
+  font-size: 10px;
+}
+
+.dlr-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.dlr-section {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(255, 253, 248, 0.4);
+}
+
+.dlr-section > h3 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.dlr-courses {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.dlr-course {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 8px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: rgba(255, 253, 248, 0.4);
+}
+
+.dlr-course-name {
+  color: var(--ink-faint);
+  font-family: var(--sans);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.dlr-course strong {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.dlr-course strong small {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-faint);
+  font-family: var(--sans);
+  font-size: 9px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.dlr-course-lower {
+  color: var(--ink-faint);
+  font-family: var(--sans);
+  font-size: 9px;
+}
+
+.dlr-relation {
+  font-family: var(--sans);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.dlr-relation-zei,
+.dlr-relation-ke {
+  color: var(--vermilion);
+}
+
+.dlr-relation-sheng {
+  color: #4f7058;
+}
+
+.dlr-relation-xie {
+  color: #86682f;
+}
+
+.dlr-relation-balanced {
+  color: var(--ink-soft);
+}
+
+.dlr-transmissions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr) 26px minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.dlr-transmission {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 6px;
+  text-align: center;
+}
+
+.dlr-transmission > span {
+  color: var(--ink-faint);
+  font-family: var(--sans);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+
+.dlr-transmission strong {
+  color: var(--vermilion);
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.dlr-transmission small {
+  color: var(--ink-faint);
+  font-family: var(--sans);
+  font-size: 9px;
+}
+
+.dlr-tags {
+  display: flex;
+  gap: 4px;
+  min-height: 14px;
+}
+
+.dlr-arrow {
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+  font-family: var(--sans);
+  font-size: 16px;
+}
+
+.dlr-method {
+  margin: 12px 0 0;
+  padding: 11px 13px;
+  border-left: 2px solid rgba(168, 133, 80, 0.42);
+  background: rgba(238, 231, 216, 0.32);
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.dlr-method strong {
+  color: var(--ink);
+}
+
+.dlr-trace > h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.dlr-steps {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.dlr-steps li {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.dlr-steps li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.dlr-steps strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.dlr-steps p {
+  margin: 5px 0 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.85;
+}
+
 .provenance-card,
 .toss-detail {
   margin-top: 18px;
@@ -2437,6 +2721,30 @@ textarea::placeholder {
     text-align: left;
   }
 
+  .method-placeholder-list.two {
+    grid-template-columns: 1fr;
+  }
+
+  .dlr-plate {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dlr-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dlr-courses {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dlr-transmissions {
+    grid-template-columns: 1fr;
+  }
+
+  .dlr-arrow {
+    min-height: 26px;
+  }
+
   .provenance-card {
     grid-template-columns: 1fr;
     gap: 10px;
@@ -2514,14 +2822,16 @@ textarea::placeholder {
   .oracle-summary,
   .chart-card,
   .meihua-card,
-  .xiaoliuren-card {
+  .xiaoliuren-card,
+  .daliuren-card {
     break-inside: avoid;
   }
 
   .chart-card,
   .oracle-summary,
   .meihua-card,
-  .xiaoliuren-card {
+  .xiaoliuren-card,
+  .daliuren-card {
     box-shadow: none;
     background: #fff;
   }

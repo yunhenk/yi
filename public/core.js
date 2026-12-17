@@ -804,3 +804,418 @@ export function lineName(position) {
 export function formatLineType(toss) {
   return `${toss.name}（${toss.sum}，${toss.alias}）`;
 }
+
+// ---------------------------------------------------------------------------
+// 大六壬 · 月将加时
+//   说明：本实现采用「月将加占时」起天地盘，四课取日干寄宫与日支，
+//   三传按《六壬大全》九宗门（贼克、比用、涉害、遥克、昴星、别责、
+//   八专、伏吟、返吟）推演；天将以日干起贵人、昼夜取贵、顺逆布十二神。
+//   个别细则（涉害次序、别责/八专取数）在不同流派略有出入，
+//   此处取常见规则并在推演步骤中标注每一步的依据。
+// ---------------------------------------------------------------------------
+
+const DLR_MONTH_GENERAL_NAMES = {
+  亥: '登明', 戌: '河魁', 酉: '从魁', 申: '传送',
+  未: '小吉', 午: '胜光', 巳: '太乙', 辰: '天罡',
+  卯: '太冲', 寅: '功曹', 丑: '大吉', 子: '神后',
+};
+// 自雨水（太阳黄经 330°）起，每过一个中气月将退一位。
+const DLR_MONTH_GENERAL_SEQUENCE = ['亥', '戌', '酉', '申', '未', '午', '巳', '辰', '卯', '寅', '丑', '子'];
+const DLR_MID_QI = ['雨水', '春分', '谷雨', '小满', '夏至', '大暑', '处暑', '秋分', '霜降', '小雪', '冬至', '大寒'];
+const DLR_STEM_LODGE = {
+  甲: '寅', 乙: '辰', 丙: '巳', 丁: '未', 戊: '巳',
+  己: '未', 庚: '申', 辛: '戌', 壬: '亥', 癸: '丑',
+};
+const DLR_GENERALS = ['贵人', '螣蛇', '朱雀', '六合', '勾陈', '青龙', '天空', '白虎', '太常', '玄武', '太阴', '天后'];
+// [昼贵, 夜贵]
+const DLR_NOBLEMAN = {
+  甲: ['丑', '未'], 戊: ['丑', '未'], 庚: ['丑', '未'],
+  乙: ['子', '申'], 己: ['子', '申'],
+  丙: ['亥', '酉'], 丁: ['亥', '酉'],
+  壬: ['巳', '卯'], 癸: ['巳', '卯'],
+  辛: ['午', '寅'],
+};
+const DLR_XING = {
+  寅: '巳', 巳: '申', 申: '寅', 丑: '戌', 戌: '未', 未: '丑',
+  子: '卯', 卯: '子', 辰: '辰', 午: '午', 酉: '酉', 亥: '亥',
+};
+const DLR_YIMA = {
+  申: '寅', 子: '寅', 辰: '寅', 寅: '申', 午: '申', 戌: '申',
+  巳: '亥', 酉: '亥', 丑: '亥', 亥: '巳', 卯: '巳', 未: '巳',
+};
+const DLR_STEM_COMBINE = {
+  甲: '己', 己: '甲', 乙: '庚', 庚: '乙', 丙: '辛', 辛: '丙', 丁: '壬', 壬: '丁', 戊: '癸', 癸: '戊',
+};
+const DLR_MENG = ['寅', '申', '巳', '亥'];
+const DLR_ZHONG = ['子', '午', '卯', '酉'];
+
+function dlrRelation(lowerElement, upperElement) {
+  if (lowerElement === upperElement) return { key: '比和', label: '比和', tone: 'balanced' };
+  if (CONTROLS[lowerElement] === upperElement) return { key: '贼', label: '下贼上', tone: 'zei' };
+  if (CONTROLS[upperElement] === lowerElement) return { key: '克', label: '上克下', tone: 'ke' };
+  if (GENERATES[lowerElement] === upperElement) return { key: '生', label: '下生上', tone: 'sheng' };
+  return { key: '泄', label: '上生下', tone: 'xie' };
+}
+
+function dlrIsYangBranch(branch) {
+  return BRANCHES.indexOf(branch) % 2 === 0;
+}
+
+function dlrShehaiScore(branch, monthGeneralBranchIdx, hourBranchIdx) {
+  const homeIdx = BRANCHES.indexOf(branch);
+  const element = BRANCH_ELEMENTS[branch];
+  const startIdx = mod(homeIdx - monthGeneralBranchIdx + hourBranchIdx, 12);
+  let count = 0;
+  for (let step = 0; step < 12; step += 1) {
+    const idx = mod(startIdx + step, 12);
+    if (idx === homeIdx) break;
+    if (CONTROLS[BRANCH_ELEMENTS[BRANCHES[idx]]] === element) count += 1;
+  }
+  return count;
+}
+
+function dlrSelectCandidate(candidates, { dayStemYang, monthGeneralBranchIdx, hourBranchIdx }) {
+  if (candidates.length === 1) return { course: candidates[0], via: null };
+  const matched = candidates.filter((course) => dlrIsYangBranch(course.upper) === dayStemYang);
+  if (matched.length === 1) return { course: matched[0], via: '比用' };
+  const pool = matched.length ? matched : candidates;
+  let best = null;
+  for (const course of pool) {
+    const score = dlrShehaiScore(course.upper, monthGeneralBranchIdx, hourBranchIdx);
+    const startIdx = mod(BRANCHES.indexOf(course.upper) - monthGeneralBranchIdx + hourBranchIdx, 12);
+    const startBranch = BRANCHES[startIdx];
+    const rank = DLR_MENG.includes(startBranch) ? 3 : DLR_ZHONG.includes(startBranch) ? 2 : 1;
+    if (!best || score > best.score || (score === best.score && rank > best.rank)) {
+      best = { course, score, rank };
+    }
+  }
+  return { course: best.course, via: '涉害' };
+}
+
+function dlrDetermineTransmissions({
+  courses, dayStem, dayStemElement, dayBranch, dayStemYang,
+  monthGeneralBranchIdx, hourBranchIdx, upperOf, heavenIndexOf, U1, U3, lodge,
+}) {
+  const context = { dayStemYang, monthGeneralBranchIdx, hourBranchIdx };
+  const fuyin = monthGeneralBranchIdx === hourBranchIdx;
+  const fanyin = mod(monthGeneralBranchIdx - hourBranchIdx, 12) === 6;
+  const zei = courses.filter((course) => course.relation.key === '贼');
+  const ke = courses.filter((course) => course.relation.key === '克');
+
+  if (fuyin) {
+    let initial;
+    let method;
+    let note;
+    if (zei.length || ke.length) {
+      const selection = dlrSelectCandidate(zei.length ? zei : ke, context);
+      initial = selection.course.upper;
+      method = '伏吟';
+      note = `${zei.length ? '下贼上' : '上克下'}，仍以克取用；天地盘同位，中末传取刑。`;
+    } else if (dayStemYang) {
+      initial = U1;
+      method = '自任';
+      note = '阳日无克，取干上神为用，中末传取刑。';
+    } else {
+      initial = U3;
+      method = '自信';
+      note = '阴日无克，取支上神为用，中末传取刑。';
+    }
+    const middle = DLR_XING[initial] === initial ? (dayStemYang ? U3 : U1) : DLR_XING[initial];
+    const final = DLR_XING[middle] === middle
+      ? BRANCHES[mod(BRANCHES.indexOf(middle) + 6, 12)]
+      : DLR_XING[middle];
+    return { rule: '伏吟', method, initial, middle, final, note };
+  }
+
+  if (fanyin) {
+    if (zei.length || ke.length) {
+      const selection = dlrSelectCandidate(zei.length ? zei : ke, context);
+      const initial = selection.course.upper;
+      const middle = upperOf(initial);
+      const final = upperOf(middle);
+      return {
+        rule: '返吟',
+        method: '返吟',
+        initial,
+        middle,
+        final,
+        note: `${zei.length ? '下贼上' : '上克下'}，照常取用；天地盘相冲，中传取冲，末传复归初传。`,
+      };
+    }
+    const initial = DLR_YIMA[dayBranch];
+    return {
+      rule: '返吟',
+      method: '井栏射',
+      initial,
+      middle: U3,
+      final: U1,
+      note: '返吟无克，取驿马为初传，支上神为中传，干上神为末传。',
+    };
+  }
+
+  if (zei.length || ke.length) {
+    const selection = dlrSelectCandidate(zei.length ? zei : ke, context);
+    const initial = selection.course.upper;
+    const middle = upperOf(initial);
+    const final = upperOf(middle);
+    let method = zei.length ? '重审' : '元首';
+    let extra = '';
+    if (selection.via === '比用') {
+      method = '知一';
+      extra = '克课不一，取与日干阴阳相比者。';
+    } else if (selection.via === '涉害') {
+      method = '涉害';
+      extra = '俱比或俱不比，取涉害深者。';
+    }
+    return {
+      rule: '贼克',
+      method,
+      initial,
+      middle,
+      final,
+      note: `第${selection.course.index}课${selection.course.relation.label}${extra ? `；${extra}` : ''}。`,
+    };
+  }
+
+  let yao = courses.filter((course) => CONTROLS[course.upperElement] === dayStemElement);
+  let yaoLabel = '蒿矢';
+  let yaoNote = '四课无克，取上神遥克日干者为用。';
+  if (!yao.length) {
+    yao = courses.filter((course) => CONTROLS[dayStemElement] === course.upperElement);
+    yaoLabel = '弹射';
+    yaoNote = '四课无克，上神亦不克日干，取日干遥克上神者为用。';
+  }
+  if (yao.length) {
+    const selection = dlrSelectCandidate(yao, context);
+    const initial = selection.course.upper;
+    return {
+      rule: '遥克',
+      method: yaoLabel,
+      initial,
+      middle: upperOf(initial),
+      final: upperOf(upperOf(initial)),
+      note: yaoNote,
+    };
+  }
+
+  const distinct = new Set(courses.map((course) => `${course.lowerBranch}|${course.upper}`));
+  if (lodge === dayBranch) {
+    const base = dayStemYang ? U1 : courses[3].upper;
+    const delta = dayStemYang ? 2 : -2;
+    const initial = BRANCHES[mod(BRANCHES.indexOf(base) + delta, 12)];
+    return {
+      rule: '八专',
+      method: '八专',
+      initial,
+      middle: U1,
+      final: U1,
+      note: '干支同位，四课不备；阳日从干上神顺数三位，阴日从第四课上神逆数三位，中末皆取干上神。',
+    };
+  }
+  if (distinct.size < 4) {
+    let initial;
+    let note;
+    if (dayStemYang) {
+      const combineStem = DLR_STEM_COMBINE[dayStem];
+      initial = upperOf(DLR_STEM_LODGE[combineStem]);
+      note = `四课不全，阳日取干合（${dayStem}合${combineStem}）寄宫之上神为用，中末皆取干上神。`;
+    } else {
+      initial = BRANCHES[mod(BRANCHES.indexOf(dayBranch) + 4, 12)];
+      note = '四课不全，阴日取日支三合前一辰为用，中末皆取干上神。';
+    }
+    return { rule: '别责', method: '别责', initial, middle: U1, final: U1, note };
+  }
+
+  if (dayStemYang) {
+    const initial = upperOf('酉');
+    return {
+      rule: '昴星',
+      method: '虎视',
+      initial,
+      middle: U3,
+      final: U1,
+      note: '四课无克、无遥克，阳日取酉上神为用，支上神为中传，干上神为末传。',
+    };
+  }
+  const initial = BRANCHES[heavenIndexOf('酉')];
+  return {
+    rule: '昴星',
+    method: '冬蛇掩目',
+    initial,
+    middle: U1,
+    final: U3,
+    note: '四课无克、无遥克，阴日取酉下神为用，干上神为中传，支上神为末传。',
+  };
+}
+
+export function createDaLiuRenChart({ dateTime, question = '' }) {
+  const calendar = getCalendarInfo(dateTime);
+  const solarLongitude = calendar.solarLongitude;
+  const generalIndex = Math.floor(mod(solarLongitude - 330, 360) / 30);
+  const monthGeneralBranch = DLR_MONTH_GENERAL_SEQUENCE[generalIndex];
+  const monthGeneral = {
+    branch: monthGeneralBranch,
+    name: DLR_MONTH_GENERAL_NAMES[monthGeneralBranch],
+    term: DLR_MID_QI[generalIndex],
+    longitude: solarLongitude,
+  };
+  const monthGeneralBranchIdx = BRANCHES.indexOf(monthGeneralBranch);
+  const hourBranchIdx = BRANCHES.indexOf(calendar.hourBranch);
+  const dayBranch = calendar.dayBranch;
+  const dayBranchIdx = BRANCHES.indexOf(dayBranch);
+  const dayStem = calendar.dayGanZhi[0];
+  const dayStemElement = STEM_ELEMENTS[dayStem];
+  const dayBranchElement = BRANCH_ELEMENTS[dayBranch];
+  const dayStemYang = STEMS.indexOf(dayStem) % 2 === 0;
+  const lodge = DLR_STEM_LODGE[dayStem];
+
+  // 天盘：地盘第 i 宫之上的天盘神；月将加占时，十二神顺布。
+  const heaven = Array.from({ length: 12 }, (_, index) => (
+    BRANCHES[mod(monthGeneralBranchIdx + index - hourBranchIdx, 12)]
+  ));
+  const heavenIndexOf = (branch) => mod(BRANCHES.indexOf(branch) - monthGeneralBranchIdx + hourBranchIdx, 12);
+  const upperOf = (branch) => heaven[BRANCHES.indexOf(branch)];
+
+  // 四课：第一课取日干寄宫上神，第二课取干上神之上神；
+  //       第三课取日支上神，第四课取支上神之上神。
+  const U1 = heaven[BRANCHES.indexOf(lodge)];
+  const U2 = upperOf(U1);
+  const U3 = heaven[dayBranchIdx];
+  const U4 = upperOf(U3);
+  const rawCourses = [
+    { index: 1, name: '第一课', kind: '干阳', lowerKind: '日干', lowerDisplay: `${dayStem}寄${lodge}`, lowerBranch: lodge, lowerElement: dayStemElement, upper: U1 },
+    { index: 2, name: '第二课', kind: '干阴', lowerKind: '上神', lowerDisplay: U1, lowerBranch: U1, lowerElement: BRANCH_ELEMENTS[U1], upper: U2 },
+    { index: 3, name: '第三课', kind: '支阳', lowerKind: '日支', lowerDisplay: dayBranch, lowerBranch: dayBranch, lowerElement: dayBranchElement, upper: U3 },
+    { index: 4, name: '第四课', kind: '支阴', lowerKind: '上神', lowerDisplay: U3, lowerBranch: U3, lowerElement: BRANCH_ELEMENTS[U3], upper: U4 },
+  ];
+  const courses = rawCourses.map((course) => {
+    const upperElement = BRANCH_ELEMENTS[course.upper];
+    return {
+      ...course,
+      upperElement,
+      upperRelative: relativeToPalace(dayStemElement, upperElement),
+      relation: dlrRelation(course.lowerElement, upperElement),
+    };
+  });
+
+  const transmissions = dlrDetermineTransmissions({
+    courses, dayStem, dayStemElement, dayBranch, dayStemYang,
+    monthGeneralBranchIdx, hourBranchIdx, upperOf, heavenIndexOf, U1, U3, lodge,
+  });
+
+  // 十二天将：日干起贵人，昼（卯至申）用昼贵、夜（酉至寅）用夜贵；
+  // 贵人临地盘亥至辰顺布，临巳至戌逆布。
+  const dayNight = hourBranchIdx >= 3 && hourBranchIdx <= 8 ? '昼' : '夜';
+  const [dayNoble, nightNoble] = DLR_NOBLEMAN[dayStem];
+  const nobleBranch = dayNight === '昼' ? dayNoble : nightNoble;
+  const nobleEarthIdx = heavenIndexOf(nobleBranch);
+  const generalsForward = nobleEarthIdx === 11 || nobleEarthIdx <= 4;
+  const generalsByBranch = Object.fromEntries(BRANCHES.map((branch) => [branch, '']));
+  for (let step = 0; step < 12; step += 1) {
+    const branch = BRANCHES[mod(BRANCHES.indexOf(nobleBranch) + (generalsForward ? step : -step), 12)];
+    generalsByBranch[branch] = DLR_GENERALS[step];
+  }
+  const plate = BRANCHES.map((earth, index) => {
+    const heavenBranch = heaven[index];
+    return {
+      earth,
+      heaven: heavenBranch,
+      heavenElement: BRANCH_ELEMENTS[heavenBranch],
+      general: generalsByBranch[heavenBranch],
+      isDayStemLodge: earth === lodge,
+      isDayBranch: earth === dayBranch,
+    };
+  });
+
+  const xunKong = [...calendar.xunKong];
+  const yima = DLR_YIMA[dayBranch];
+  const transmissionList = [
+    { key: 'initial', label: '初传', branch: transmissions.initial },
+    { key: 'middle', label: '中传', branch: transmissions.middle },
+    { key: 'final', label: '末传', branch: transmissions.final },
+  ].map((item) => ({
+    ...item,
+    element: BRANCH_ELEMENTS[item.branch],
+    relative: relativeToPalace(dayStemElement, BRANCH_ELEMENTS[item.branch]),
+    general: generalsByBranch[item.branch],
+    void: xunKong.includes(item.branch),
+    yima: item.branch === yima,
+  }));
+
+  const steps = [
+    {
+      key: 'calendar',
+      title: '一、定四柱与月将',
+      detail: `起课于${calendar.dateText}（北京时间），四柱 ${calendar.yearGanZhi} ${calendar.monthGanZhi} ${calendar.dayGanZhi} ${calendar.hourGanZhi}。太阳黄经约 ${solarLongitude.toFixed(1)}°，已过${monthGeneral.term}，月将为${monthGeneral.branch}将${monthGeneral.name}。`,
+    },
+    {
+      key: 'plate',
+      title: '二、月将加时，立天地盘',
+      detail: `以${monthGeneral.branch}将加于地盘${calendar.hourBranch}时之上，顺布十二神。地盘不动，天盘随之时移，十二宫上神为：${plate.map((cell) => `${cell.earth}上${cell.heaven}`).join('、')}。`,
+    },
+    {
+      key: 'courses',
+      title: '三、干支寄宫，起四课',
+      detail: `日干${dayStem}寄${lodge}宫，地盘${lodge}上见天盘${U1}，为第一课；${U1}上见${U2}，为第二课；日支${dayBranch}上见${U3}，为第三课；${U3}上见${U4}，为第四课。`,
+    },
+    {
+      key: 'transmissions',
+      title: `四、${transmissions.rule}发用，定三传`,
+      detail: `${transmissions.note}初传${transmissions.initial} → 中传${transmissions.middle} → 末传${transmissions.final}，课体为「${transmissions.method}」。`,
+    },
+    {
+      key: 'generals',
+      title: '五、布十二天将',
+      detail: `${dayNight}占，${dayStem}日取${dayNight === '昼' ? '昼' : '夜'}贵${nobleBranch}；贵人临地盘${BRANCHES[nobleEarthIdx]}，故自${nobleBranch}起${generalsForward ? '顺' : '逆'}布贵人、螣蛇、朱雀、六合、勾陈、青龙、天空、白虎、太常、玄武、太阴、天后十二将。`,
+    },
+    {
+      key: 'shensha',
+      title: '六、配旬空、驿马',
+      detail: `${calendar.dayGanZhi}日属${calendar.xun}，旬空为${xunKong.join('、')}；${dayBranch}日之驿马在${yima}。`,
+    },
+  ];
+
+  return {
+    method: 'daliuren',
+    methodLabel: '大六壬 · 月将加时',
+    question: String(question || '').trim(),
+    calendar,
+    solarLongitude,
+    monthGeneral,
+    dayStem,
+    dayStemYang,
+    lodge,
+    hourBranch: calendar.hourBranch,
+    dayBranch,
+    yima,
+    xunKong,
+    heavenlyGenerals: DLR_GENERALS.slice(),
+    plate,
+    courses,
+    transmissions: {
+      ...transmissions,
+      list: transmissionList,
+    },
+    generals: {
+      dayNight,
+      nobleBranch,
+      nobleEarth: BRANCHES[nobleEarthIdx],
+      forward: generalsForward,
+      directionLabel: generalsForward ? '顺布' : '逆布',
+      byBranch: generalsByBranch,
+    },
+    steps,
+    summary: {
+      monthGeneral: `${monthGeneral.branch}将${monthGeneral.name}`,
+      method: transmissions.method,
+      rule: transmissions.rule,
+      transmissions: `${transmissions.initial} → ${transmissions.middle} → ${transmissions.final}`,
+      initial: transmissions.initial,
+      middle: transmissions.middle,
+      final: transmissions.final,
+      noble: `${dayNight}贵${nobleBranch} · ${generalsForward ? '顺布' : '逆布'}`,
+      xunKong: xunKong.join(''),
+      yima,
+    },
+  };
+}
