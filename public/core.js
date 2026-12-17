@@ -529,20 +529,64 @@ function describeElementRelation(bodyElement, useElement) {
   throw new Error(`无法判断体用五行关系：${bodyElement} / ${useElement}`);
 }
 
-export function createMeiHuaChart({ dateTime, question = '' }) {
+function parsePositiveInt(value, label) {
+  const num = Number(value);
+  if (!Number.isInteger(num) || num < 1) {
+    throw new Error(`${label}必须是大于等于 1 的正整数`);
+  }
+  return num;
+}
+
+export function createMeiHuaChart({ dateTime, question = '', numbers = null }) {
   const calendar = getCalendarInfo(dateTime);
   const lunar = getLunarDateInfo(dateTime);
   const yearBranch = lunar.yearBranch || calendar.yearBranch;
   const yearNumber = BRANCHES.indexOf(yearBranch) + 1;
   const hourNumber = BRANCHES.indexOf(calendar.hourBranch) + 1;
-  const upperSum = yearNumber + lunar.month + lunar.day;
-  const lowerSum = upperSum + hourNumber;
-  const upperRemainder = upperSum % 8;
-  const lowerRemainder = lowerSum % 8;
-  const movingRemainder = lowerSum % 6;
-  const upperNumber = upperRemainder || 8;
-  const lowerNumber = lowerRemainder || 8;
-  const movingPosition = movingRemainder || 6;
+
+  const useNumbers = Array.isArray(numbers) && numbers.length >= 2;
+  let upperSum;
+  let lowerSum;
+  let upperRemainder;
+  let lowerRemainder;
+  let movingRemainder;
+  let upperNumber;
+  let lowerNumber;
+  let movingPosition;
+  let inputNumbers = null;
+  let movingBase = null;
+  let method = 'time';
+  let methodLabel = '梅花易数 · 时间起卦（农历年月日时）';
+
+  if (useNumbers) {
+    const n1 = parsePositiveInt(numbers[0], '第一数');
+    const n2 = parsePositiveInt(numbers[1], '第二数');
+    const hasThird = numbers.length >= 3 && numbers[2] !== null && numbers[2] !== undefined && numbers[2] !== '';
+    const n3 = hasThird ? parsePositiveInt(numbers[2], '第三数') : null;
+    inputNumbers = hasThird ? [n1, n2, n3] : [n1, n2];
+    upperSum = n1;
+    lowerSum = n2;
+    upperRemainder = n1 % 8;
+    lowerRemainder = n2 % 8;
+    upperNumber = upperRemainder || 8;
+    lowerNumber = lowerRemainder || 8;
+    movingBase = hasThird ? n3 : n1 + n2 + hourNumber;
+    movingRemainder = movingBase % 6;
+    movingPosition = movingRemainder || 6;
+    method = 'number';
+    methodLabel = hasThird ? '梅花易数 · 三数起卦' : '梅花易数 · 两数加时起卦';
+  } else {
+    upperSum = yearNumber + lunar.month + lunar.day;
+    lowerSum = upperSum + hourNumber;
+    upperRemainder = upperSum % 8;
+    lowerRemainder = lowerSum % 8;
+    movingRemainder = lowerSum % 6;
+    upperNumber = upperRemainder || 8;
+    lowerNumber = lowerRemainder || 8;
+    movingPosition = movingRemainder || 6;
+    movingBase = lowerSum;
+  }
+
   const upperTrigram = trigramByNumber(upperNumber);
   const lowerTrigram = trigramByNumber(lowerNumber);
 
@@ -562,8 +606,10 @@ export function createMeiHuaChart({ dateTime, question = '' }) {
   const changedRelation = describeElementRelation(body.element, changedUse.element);
 
   return {
-    method: 'time',
-    methodLabel: '梅花易数 · 时间起卦（农历年月日时）',
+    method,
+    methodLabel,
+    inputNumbers,
+    movingBase,
     question: String(question || '').trim(),
     calendar,
     lunar,
@@ -609,41 +655,66 @@ export function createMeiHuaChart({ dateTime, question = '' }) {
   };
 }
 
-export function createXiaoLiuRenChart({ dateTime, question = '' }) {
+export function createXiaoLiuRenChart({ dateTime, question = '', numbers = null }) {
   const calendar = getCalendarInfo(dateTime);
   const lunar = getLunarDateInfo(dateTime);
   const hourNumber = BRANCHES.indexOf(calendar.hourBranch) + 1;
-  const monthIndex = mod(lunar.month - 1, 6);
-  const dayIndex = mod(lunar.month + lunar.day - 2, 6);
-  const hourIndex = mod(lunar.month + lunar.day + hourNumber - 3, 6);
-  const steps = [
-    {
-      key: 'month',
-      label: '月',
-      number: lunar.month,
-      text: lunar.monthName,
-      palace: XIAO_LIU_REN_PALACES[monthIndex],
-    },
-    {
-      key: 'day',
-      label: '日',
-      number: lunar.day,
-      text: lunar.dayName,
-      palace: XIAO_LIU_REN_PALACES[dayIndex],
-    },
-    {
-      key: 'hour',
-      label: '时',
-      number: hourNumber,
-      text: `${calendar.hourBranch}时`,
-      palace: XIAO_LIU_REN_PALACES[hourIndex],
-    },
-  ];
+  const useNumbers = Array.isArray(numbers) && numbers.length >= 3;
+
+  let steps;
+  let method = 'xiaoliuren';
+  let methodLabel = '小六壬 · 农历月日时';
+  let inputNumbers = null;
+
+  if (useNumbers) {
+    const n1 = parsePositiveInt(numbers[0], '第一数');
+    const n2 = parsePositiveInt(numbers[1], '第二数');
+    const n3 = parsePositiveInt(numbers[2], '第三数');
+    inputNumbers = [n1, n2, n3];
+    const idx1 = mod(n1 - 1, 6);
+    const idx2 = mod(n1 + n2 - 2, 6);
+    const idx3 = mod(n1 + n2 + n3 - 3, 6);
+    steps = [
+      { key: 'first', label: '初数', number: n1, text: `报数 ${n1}`, palace: XIAO_LIU_REN_PALACES[idx1] },
+      { key: 'second', label: '中数', number: n2, text: `报数 ${n2}`, palace: XIAO_LIU_REN_PALACES[idx2] },
+      { key: 'third', label: '终数', number: n3, text: `报数 ${n3}`, palace: XIAO_LIU_REN_PALACES[idx3] },
+    ];
+    method = 'xiaoliuren-number';
+    methodLabel = '小六壬 · 三数落宫';
+  } else {
+    const monthIndex = mod(lunar.month - 1, 6);
+    const dayIndex = mod(lunar.month + lunar.day - 2, 6);
+    const hourIndex = mod(lunar.month + lunar.day + hourNumber - 3, 6);
+    steps = [
+      {
+        key: 'month',
+        label: '月',
+        number: lunar.month,
+        text: lunar.monthName,
+        palace: XIAO_LIU_REN_PALACES[monthIndex],
+      },
+      {
+        key: 'day',
+        label: '日',
+        number: lunar.day,
+        text: lunar.dayName,
+        palace: XIAO_LIU_REN_PALACES[dayIndex],
+      },
+      {
+        key: 'hour',
+        label: '时',
+        number: hourNumber,
+        text: `${calendar.hourBranch}时`,
+        palace: XIAO_LIU_REN_PALACES[hourIndex],
+      },
+    ];
+  }
   const finalPalace = steps[2].palace;
 
   return {
-    method: 'xiaoliuren',
-    methodLabel: '小六壬 · 农历月日时',
+    method,
+    methodLabel,
+    inputNumbers,
     question: String(question || '').trim(),
     calendar,
     lunar,
@@ -1048,7 +1119,7 @@ function dlrDetermineTransmissions({
   };
 }
 
-export function createDaLiuRenChart({ dateTime, question = '' }) {
+export function createDaLiuRenChart({ dateTime, question = '', hourBranch = null, livingNumber = null }) {
   const calendar = getCalendarInfo(dateTime);
   const solarLongitude = calendar.solarLongitude;
   const generalIndex = Math.floor(mod(solarLongitude - 330, 360) / 30);
@@ -1060,7 +1131,26 @@ export function createDaLiuRenChart({ dateTime, question = '' }) {
     longitude: solarLongitude,
   };
   const monthGeneralBranchIdx = BRANCHES.indexOf(monthGeneralBranch);
-  const hourBranchIdx = BRANCHES.indexOf(calendar.hourBranch);
+
+  let usedHourBranch = calendar.hourBranch;
+  let isLivingHour = false;
+  let parsedLivingNumber = null;
+  if (hourBranch) {
+    if (!BRANCHES.includes(hourBranch)) {
+      throw new Error(`无效的活时地支：${hourBranch}`);
+    }
+    usedHourBranch = hourBranch;
+    isLivingHour = true;
+    if (livingNumber !== null && livingNumber !== undefined && livingNumber !== '') {
+      parsedLivingNumber = parsePositiveInt(livingNumber, '活时报数');
+    }
+  } else if (livingNumber !== null && livingNumber !== undefined && livingNumber !== '') {
+    parsedLivingNumber = parsePositiveInt(livingNumber, '活时报数');
+    usedHourBranch = BRANCHES[mod(parsedLivingNumber - 1, 12)];
+    isLivingHour = true;
+  }
+
+  const hourBranchIdx = BRANCHES.indexOf(usedHourBranch);
   const dayBranch = calendar.dayBranch;
   const dayBranchIdx = BRANCHES.indexOf(dayBranch);
   const dayStem = calendar.dayGanZhi[0];
@@ -1142,42 +1232,54 @@ export function createDaLiuRenChart({ dateTime, question = '' }) {
     yima: item.branch === yima,
   }));
 
+  const livingHourNote = isLivingHour
+    ? `采用活时占时：${usedHourBranch}时（正时为${calendar.hourBranch}时${parsedLivingNumber ? `，由报数 ${parsedLivingNumber} 换算` : ''}）。`
+    : '';
+
   const steps = [
     {
       key: 'calendar',
+      short: '定月将',
       title: '一、定四柱与月将',
-      detail: `起课于${calendar.dateText}（北京时间），四柱 ${calendar.yearGanZhi} ${calendar.monthGanZhi} ${calendar.dayGanZhi} ${calendar.hourGanZhi}。太阳黄经约 ${solarLongitude.toFixed(1)}°，已过${monthGeneral.term}，月将为${monthGeneral.branch}将${monthGeneral.name}。`,
+      detail: `起课于${calendar.dateText}（北京时间），四柱 ${calendar.yearGanZhi} ${calendar.monthGanZhi} ${calendar.dayGanZhi} ${calendar.hourGanZhi}。太阳黄经约 ${solarLongitude.toFixed(1)}°，已过${monthGeneral.term}，月将为${monthGeneral.branch}将${monthGeneral.name}。${livingHourNote}`,
     },
     {
       key: 'plate',
-      title: '二、月将加时，立天地盘',
-      detail: `以${monthGeneral.branch}将加于地盘${calendar.hourBranch}时之上，顺布十二神。地盘不动，天盘随之时移，十二宫上神为：${plate.map((cell) => `${cell.earth}上${cell.heaven}`).join('、')}。`,
+      short: '立天地盘',
+      title: `二、月将加${isLivingHour ? '活时' : '占时'}，立天地盘`,
+      detail: `以${monthGeneral.branch}将加于地盘${usedHourBranch}时之上，顺布十二神。地盘不动，天盘随之时移，十二宫上神为：${plate.map((cell) => `${cell.earth}上${cell.heaven}`).join('、')}。`,
     },
     {
       key: 'courses',
+      short: '起四课',
       title: '三、干支寄宫，起四课',
       detail: `日干${dayStem}寄${lodge}宫，地盘${lodge}上见天盘${U1}，为第一课；${U1}上见${U2}，为第二课；日支${dayBranch}上见${U3}，为第三课；${U3}上见${U4}，为第四课。`,
     },
     {
       key: 'transmissions',
+      short: '定三传',
       title: `四、${transmissions.rule}发用，定三传`,
       detail: `${transmissions.note}初传${transmissions.initial} → 中传${transmissions.middle} → 末传${transmissions.final}，课体为「${transmissions.method}」。`,
     },
     {
       key: 'generals',
+      short: '布天将',
       title: '五、布十二天将',
-      detail: `${dayNight}占，${dayStem}日取${dayNight === '昼' ? '昼' : '夜'}贵${nobleBranch}；贵人临地盘${BRANCHES[nobleEarthIdx]}，故自${nobleBranch}起${generalsForward ? '顺' : '逆'}布贵人、螣蛇、朱雀、六合、勾陈、青龙、天空、白虎、太常、玄武、太阴、天后十二将。`,
+      detail: `依${isLivingHour ? '活时' : '占时'}${usedHourBranch}时为${dayNight}占，${dayStem}日取${dayNight === '昼' ? '昼' : '夜'}贵${nobleBranch}；贵人临地盘${BRANCHES[nobleEarthIdx]}，故自${nobleBranch}起${generalsForward ? '顺' : '逆'}布贵人、螣蛇、朱雀、六合、勾陈、青龙、天空、白虎、太常、玄武、太阴、天后十二将。`,
     },
     {
       key: 'shensha',
+      short: '配神煞',
       title: '六、配旬空、驿马',
       detail: `${calendar.dayGanZhi}日属${calendar.xun}，旬空为${xunKong.join('、')}；${dayBranch}日之驿马在${yima}。`,
     },
   ];
 
   return {
-    method: 'daliuren',
-    methodLabel: '大六壬 · 月将加时',
+    method: isLivingHour ? 'daliuren-living' : 'daliuren',
+    methodLabel: isLivingHour ? '大六壬 · 活时起课' : '大六壬 · 月将加时',
+    isLivingHour,
+    livingNumber: parsedLivingNumber,
     question: String(question || '').trim(),
     calendar,
     solarLongitude,
@@ -1185,7 +1287,8 @@ export function createDaLiuRenChart({ dateTime, question = '' }) {
     dayStem,
     dayStemYang,
     lodge,
-    hourBranch: calendar.hourBranch,
+    hourBranch: usedHourBranch,
+    actualHourBranch: calendar.hourBranch,
     dayBranch,
     yima,
     xunKong,

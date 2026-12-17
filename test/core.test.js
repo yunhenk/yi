@@ -311,9 +311,57 @@ test('大六壬列出六步推演过程，且结果为确定性计算', () => {
   const second = createDaLiuRenChart({ dateTime: '2026-11-02T16:01', question: '测试' });
   assert.equal(first.steps.length, 6);
   assert.deepEqual(first.steps.map((step) => step.key), ['calendar', 'plate', 'courses', 'transmissions', 'generals', 'shensha']);
+  assert.deepEqual(first.steps.map((step) => step.short), ['定月将', '立天地盘', '起四课', '定三传', '布天将', '配神煞']);
   assert.ok(first.steps.every((step) => step.title && step.detail));
   assert.equal(first.question, '测试');
   assert.deepEqual(first.summary, second.summary);
   assert.deepEqual(first.plate, second.plate);
   assert.equal(first.transmissions.initial, second.transmissions.initial);
+});
+
+test('梅花报数起卦支持三数起卦与两数加时', () => {
+  // 18 % 8 = 2 (兑), 37 % 8 = 5 (巽) -> 泽风大过; 5 % 6 = 5 -> 五爻动
+  const three = createMeiHuaChart({ dateTime: '2026-12-17T21:20', numbers: [18, 37, 5] });
+  assert.equal(three.method, 'number');
+  assert.deepEqual(three.inputNumbers, [18, 37, 5]);
+  assert.equal(three.upperTrigram.name, '兑');
+  assert.equal(three.lowerTrigram.name, '巽');
+  assert.equal(three.main.name, '泽风大过');
+  assert.equal(three.movingPosition, 5);
+
+  // 两数加时：21:20 为亥时 (12)；(18 + 37 + 12) = 67；67 % 6 = 1 -> 初爻动
+  const two = createMeiHuaChart({ dateTime: '2026-12-17T21:20', numbers: [18, 37] });
+  assert.equal(two.method, 'number');
+  assert.deepEqual(two.inputNumbers, [18, 37]);
+  assert.equal(two.main.name, '泽风大过');
+  assert.equal(two.movingPosition, 1);
+
+  assert.throws(() => createMeiHuaChart({ dateTime: '2026-12-17T21:20', numbers: [0, 5] }), /正整数/);
+});
+
+test('小六壬支持三数依次落宫', () => {
+  // 18 -> (18-1)%6=5(空亡); 18+37-2=53 -> 53%6=5(空亡); 18+37+5-3=57 -> 57%6=3(赤口)
+  const chart = createXiaoLiuRenChart({ dateTime: '2026-12-17T21:20', numbers: [18, 37, 5] });
+  assert.equal(chart.method, 'xiaoliuren-number');
+  assert.deepEqual(chart.inputNumbers, [18, 37, 5]);
+  assert.deepEqual(chart.steps.map((s) => s.palace.name), ['空亡', '空亡', '赤口']);
+  assert.equal(chart.finalPalace.name, '赤口');
+});
+
+test('大六壬支持活时起课（指定地支与报数换算）', () => {
+  // 2026-12-17 21:20 正时为亥时（夜占）；改用活时午时（昼占）
+  const byBranch = createDaLiuRenChart({ dateTime: '2026-12-17T21:20', hourBranch: '午' });
+  assert.equal(byBranch.isLivingHour, true);
+  assert.equal(byBranch.hourBranch, '午');
+  assert.equal(byBranch.actualHourBranch, '亥');
+  assert.equal(byBranch.generals.dayNight, '昼');
+  const byEarth = Object.fromEntries(byBranch.plate.map((c) => [c.earth, c.heaven]));
+  assert.equal(byEarth['午'], byBranch.monthGeneral.branch);
+
+  // 报数 5 -> 辰时（第5支，昼占）
+  const byNum = createDaLiuRenChart({ dateTime: '2026-12-17T21:20', livingNumber: 5 });
+  assert.equal(byNum.isLivingHour, true);
+  assert.equal(byNum.hourBranch, '辰');
+  assert.equal(byNum.livingNumber, 5);
+  assert.equal(byNum.generals.dayNight, '昼');
 });
